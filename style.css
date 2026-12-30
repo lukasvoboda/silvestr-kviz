@@ -347,3 +347,9 @@ body:has(.popis) .crew{height:clamp(360px,calc(100vh - 252px),760px)}
 .vyz .lokq,.res .lokq{margin:0 auto;align-self:center;padding:8px 20px;font-size:clamp(18px,2vw,32px)}
 
 :root .vyz .lokq,:root .res .lokq{color:#101a42;text-shadow:none}
+
+.dvoj{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 14px;max-width:1240px}
+.dvoj>div{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.12);border-radius:14px;padding:5px 14px;font-weight:700;font-size:clamp(15px,1.5vw,26px)}
+.dvoj span{display:flex;align-items:center;gap:8px;white-space:nowrap}.dvoj .av{width:clamp(30px,2.8vw,50px)}.dvoj i{font-style:normal;color:var(--brass)}
+:root .pen.vyz:has(.dvoj){gap:10px}:root .pen.vyz:has(.dvoj) .zad{font-size:clamp(22px,2.4vw,42px);max-width:none}:root .pen.vyz:has(.dvoj) h2{font-size:clamp(30px,3.8vw,64px)}:root .pen.vyz:has(.dvoj) .jak{max-width:none}
+.souper{font-size:24px!important}.souper b{color:var(--brass)}

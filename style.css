@@ -254,7 +254,7 @@ body.phone::before{height:13vh!important;opacity:.6}
 :root .wide .q .ans>*{flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:12px;min-height:39vh;border-radius:14px 14px 0 0;padding:20px 20px 30px;font-size:clamp(20px,2.1vw,34px);margin-bottom:0;box-shadow:none;background-image:repeating-linear-gradient(90deg,transparent 0 18px,rgba(255,225,150,.5) 18px 28px,transparent 28px 34px),linear-gradient(transparent,transparent);background-size:100% 12px,100% 100%;background-repeat:no-repeat;background-position:0 calc(100% - 22px),0 0}
 :root .wide .q .ans>:nth-child(2){min-height:43vh}:root .wide .q .ans>:nth-child(3){min-height:36vh}:root .wide .q .ans>:nth-child(4){min-height:41vh}
 :root .ans b{border:0;background:rgba(255,255,255,.94);border-radius:12px;font-family:var(--display);font-weight:800}
-:root .wide .q~footer,:root .wide footer{position:relative}
+:root .wide footer:not(.dock){position:relative}
 :root .wide .cat{align-items:flex-start;text-align:left;justify-content:flex-end;padding-bottom:9vh;position:relative}:root .wide .cat .num{font-size:min(78vh,48vw);position:absolute;right:0;top:-4vh;line-height:.95;color:#ffcf56;text-shadow:none}:root .wide .cat h2{font-size:clamp(44px,6.4vw,110px);max-width:9.5ch;position:relative}
 :root .phone .ans>*{border-radius:16px;min-height:11.5vh;box-shadow:none;font-size:21px}:root .phone .q h2{text-align:left;font-size:25px}:root .phone .emo .ghost{border-radius:14px}
 :root .floors b.on{color:#101a42!important}:root .wide .q{padding-bottom:26px}:root .wide .q .ans>*{margin-bottom:0}
@@ -323,3 +323,23 @@ body:has(.popis) .crew{height:clamp(360px,calc(100vh - 252px),760px)}
 }
 
 .lokq{display:inline-block;margin-left:12px;padding:3px 12px;border-radius:10px;background:var(--brass);color:#101a42;font-weight:800}
+
+/* totéž pro hráče na širokém displeji (Hrát i tady, tablet na šířku) */
+@media(min-width:761px) and (min-aspect-ratio:1/1){
+:root .phone main.q:has(.foto){display:grid;max-width:1180px;width:100%;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);grid-template-rows:auto auto auto auto auto;align-content:center;column-gap:36px;row-gap:12px}
+:root .phone .q:has(.foto) .meta,:root .phone .q:has(.foto) .bar{grid-column:1/-1}
+:root .phone .q:has(.foto) .foto{grid-column:1;grid-row:3/6;align-self:center;justify-self:center;margin:5px}
+:root .phone .q:has(.foto) .foto img{height:56vh;width:auto;max-width:100%;object-fit:cover}
+:root .phone .q:has(.foto) h2,:root .phone .q:has(.foto) .ans,:root .phone .q:has(.foto)>.soft{grid-column:2}
+:root .phone .q:has(.foto) .ans>*{min-height:10vh}
+}
+
+:root .phone .q:has(.foto) .ans>*{min-height:9vh}
+:root .phone .res .foto img{height:min(38vh,420px)}
+@media(max-width:760px){:root .phone .res .foto img{height:28vh}:root .phone .q:has(.foto) .foto img{height:22vh}}
+@media(min-width:761px) and (min-aspect-ratio:1/1){
+:root .phone main.res:has(.foto){display:grid;max-width:1180px;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-content:center;column-gap:36px;row-gap:14px}
+:root .phone .res:has(.foto)>*{grid-column:2}
+:root .phone .res .foto{grid-column:1;grid-row:1/9;align-self:center;justify-self:center;margin:5px}
+:root .phone .res .foto img{height:56vh;width:auto}
+}

@@ -149,7 +149,7 @@ function host(saved) {
   const party = () => (G.phase === 'lobby' || G.phase === 'board') && !!$('#stage');
   const save = () => { G.at = Date.now(); store.set('sk-host', G); };
   const online = p => Date.now() - (seen[p.i] || 0) < 14000;
-  const pub = () => ({ h: me, b: born, g: G.id, v: Date.now(), ph: G.phase, qi: G.qi, pz: paused ? 1 : 0, left: Math.max(0, end - (paused || Date.now())), got: Object.keys(G.ans), qx: (({ a, ok, no, of, why, foto }) => QS[G.qi].c === FC ? { a, ok, no, of, why, foto } : null)(Q()), res: G.res, gone, dr: G.drink, vz: G.phase === 'vyz' || G.phase === 'board' ? G.vz : null, pen: G.phase === 'pen' ? G.pen : null, ps: G.players.map(({ i, n, c, s, sh }) => ({ i, n, c, s, sh: sh ? 1 : 0 })) });
+  const pub = () => ({ h: me, b: born, g: G.id, v: Date.now(), ph: G.phase, qi: G.qi, pz: paused ? 1 : 0, left: Math.max(0, end - (paused || Date.now())), got: Object.keys(G.ans), qx: (({ a, ok, no, of, why, foto }) => QS[G.qi].c === FC ? { a, ok, no, of, why, foto } : null)(Q()), res: G.res, gone, dr: G.drink, vz: G.phase === 'vyz' || G.phase === 'board' ? G.vz : null, pen: G.phase === 'pen' ? G.pen : null, ps: G.players.map(({ i, n, c, s }) => ({ i, n, c, s })) });
   const cast = () => { if (!off) Net.send('s', pub()); };
 
   Net.join(G.room, 'p', m => {
@@ -160,17 +160,16 @@ function host(saved) {
       if (m.t !== 'join' || G.phase === 'end' || G.players.length >= MAX || !Object.hasOwn(CHAR, m.c) || G.players.some(x => x.c === m.c)) return;
       let n = String(m.n || '').replace(/\s+/g, ' ').trim().slice(0, 16) || 'Bezejmenný';
       for (let j = 2, b = n; G.players.some(x => x.n.toLowerCase() === n.toLowerCase()); j++) n = `${b} ${j}`;
-      p = { i: m.i, k: m.k.slice(0, 20), n, c: m.c, s: 0, st: 0, sh: 1 };
+      p = { i: m.i, k: m.k.slice(0, 20), n, c: m.c, s: 0, st: 0 };
       G.players.push(p); seen[p.i] = Date.now(); save(); cast();
       if (G.phase === 'lobby') { Music.ding(); draw(); }
       return;
     }
     seen[p.i] = Date.now();
     if (m.t === 'emo' && party()) return emote(p.i, m.e);
-    if ((m.t === 'sh' || m.t === 'give') && !paused && G.phase === 'pen' && m.q === G.qi && G.pen.r) {
+    if (m.t === 'give' && !paused && G.phase === 'pen' && m.q === G.qi && G.pen.r) {
       const P = G.pen, ok = i => i !== p.i && G.players.some(x => x.i === i);
-      if (m.t === 'sh' && p.sh && P.k !== 'vsichni' && P.who.includes(p.i) && ok(m.to) && !P.who.includes(m.to)) { p.sh = 0; P.who = P.who.map(i => i === p.i ? m.to : i); P.from = p.i; }
-      else if (m.t === 'give' && P.give === p.i && !P.who.length && Array.isArray(m.to) && m.to.length === P.n && m.to.every(ok)) { P.who = [...new Set(m.to)]; P.cnt = P.who.map(i => m.to.filter(x => x === i).length); }
+      if (P.give === p.i && !P.who.length && Array.isArray(m.to) && m.to.length === P.n && m.to.every(ok)) { P.who = [...new Set(m.to)]; P.cnt = P.who.map(i => m.to.filter(x => x === i).length); }
       else return;
       Music.ding(); if (autoAt) autoAt = Math.max(autoAt, Date.now() + 14000); save(); draw(); cast(); return;
     }
@@ -284,7 +283,7 @@ function host(saved) {
     if (G.phase === 'rev') { const P = makePen(); return P ? pen(P) : onward(); }
     if (G.phase === 'pen') return onward();
     if (G.phase === 'vyz') return vyzva();
-    if (G.phase === 'board') return ride(() => { G.qi++; Music.ding(); go('cat'); });
+    if (G.phase === 'board') return ride(() => { do G.qi++; while (!has(G.qi)); Music.ding(); go('cat'); });
   }
   function stop() {
     if (paused || busy || off) return;
@@ -335,7 +334,7 @@ function host(saved) {
       else {
         const show = who.length ? who : [g];
         const t = !who.length ? P.x ? 'Vybírá, komu dá úkol' : `Rozdává ${sips(P.n)}` : P.x ? P.x : P.cnt ? who.map((p, i) => `${esc(p.n)}: ${sips(P.cnt[i])}`).join(', ') : `${who.length > 1 ? 'Každý' : esc(who[0].n)} pije ${sips(P.n)}`;
-        const why = P.from ? `Štít! ${esc(find(P.from).n)} posílá trest dál.` : !g ? PEN[P.k][1] : who.length ? `Rozhodl o tom Šprt: ${esc(g.n)}.` : `${PEN[P.k][1]} Oběť vybírá na telefonu.`;
+        const why = !g ? PEN[P.k][1] : who.length ? `Rozhodl o tom Šprt: ${esc(g.n)}.` : `${PEN[P.k][1]} Oběť vybírá na telefonu.`;
         b = `<main class="pen"><div class="sign">${PEN[P.k][0]}</div><div class="pf">${show.length > 6 ? `<div class="many">${show.map(p => av(p.c)).join('')}</div>` : show.map(p => `<div><span class="mv ${who.length ? P.mv || 'd0' : 'dance'}">${figure(p.c)}</span><b>${esc(p.n)}</b></div>`).join('')}</div><h2>${t}</h2><p>${why}</p></main>`;
       }
     } else if (G.phase === 'vyz') {
@@ -363,7 +362,7 @@ function host(saved) {
       playing = true; dock();
       const f = document.createElement('iframe'); f.name = 'hra-' + G.room; f.srcdoc = PAGE; f.title = 'Hra'; document.body.append(f);
     };
-    if ($('#again')) $('#again').onclick = () => { G.players.forEach(p => { p.s = 0; p.st = 0; p.sh = 1; }); G.pen = null; G.vz = null; G.vl = null; G.last = []; G.np = 2; G.pk = ''; G.qi = 0; G.ans = {}; G.res = null; go('lobby'); };
+    if ($('#again')) $('#again').onclick = () => { G.players.forEach(p => { p.s = 0; p.st = 0; }); G.pen = null; G.vz = null; G.vl = null; G.last = []; G.np = 2; G.pk = ''; G.qi = 0; G.ans = {}; G.res = null; go('lobby'); };
     if ($('#bye')) $('#bye').onclick = () => { store.del('sk-host'); location.hash = ''; location.reload(); };
   }
   setInterval(() => {
@@ -405,7 +404,7 @@ function player(room) {
   document.body.className = 'phone';
   const K = 'sk-p-' + room;
   const me = store.get(K) || { i: rnd(6), k: rnd(12), n: store.get('sk-nick') || '', c: null, joined: false, g: '' };
-  let S = null, key = '', mine = {}, deadline = 0, lastSeen = 0, sending = false, note = '', lastEmo = 0, dead = false, out = null, picks = [], shield = false;
+  let S = null, key = '', mine = {}, deadline = 0, lastSeen = 0, sending = false, note = '', lastEmo = 0, dead = false, out = null, picks = [];
   const put = d => Net.send('p', { i: me.i, k: me.k, ...d });
   const mySelf = () => S?.ps.find(p => p.i === me.i);
   const answer = v => { mine[S.qi] = v; if (navigator.vibrate) navigator.vibrate(30); put({ t: 'ans', q: S.qi, v }); render(true); };
@@ -414,7 +413,7 @@ function player(room) {
     if (dead || typeof m.v !== 'number' || !Array.isArray(m.ps) || !QS[m.qi] || (S && m.g === S.g && m.v <= S.v) || (S && m.g !== S.g && Date.now() - lastSeen < 5000)) return;
     if (me.g !== m.g) { me.g = m.g; me.joined = false; me.c = null; me.i = rnd(6); me.k = rnd(12); sending = false; mine = {}; } // nová hra, nástup od začátku
     if (S && m.ph === 'lobby' && S.ph !== 'lobby') mine = {};
-    if (m.ph !== 'pen') { out = null; picks = []; shield = false; }
+    if (m.ph !== 'pen') { out = null; picks = []; }
     S = m; lastSeen = Date.now(); deadline = Date.now() + m.left;
     if (m.pz === 2) { dead = true; store.del(K); $('#pz')?.remove(); app.innerHTML = '<main class="home"><h2 style="font-size:36px">Hru na televizi ukončili</h2><p>Až založí novou, naskenuj její QR kód nebo zadej nový kód.</p><button class="btn" id="hm">Zadat kód</button></main>'; $('#hm').onclick = () => { location.hash = ''; }; return; }
     if (!m.pz) $('#pz')?.remove(); else if (!$('#pz')) { const o = document.createElement('div'); o.id = 'pz'; o.className = 'pause'; o.innerHTML = '<div><h2>Výtah stojí</h2><p>Hru někdo zastavil na televizi. Body ti zůstávají.</p></div>'; document.body.append(o); }
@@ -474,10 +473,9 @@ function player(room) {
     else { const rank = sorted(S.ps).findIndex(x => x.s === p.s) + 1; b = `<main class="res"><span class="av" style="width:150px;border-width:5px">${face(p.c)}</span><h2>${rank === 1 ? 'Vyhráváš celý rok 2026!' : `Konec na ${rank}. místě`}</h2>${boardHTML(S.ps, me.i)}<p>Šťastný nový rok 2027!</p></main>`; }
     app.innerHTML = head + b; if (!force) scrollTo(0, 0);
     if (S.ph === 'pen') {
-      if ($('#sh')) $('#sh').onclick = () => { shield = true; render(true); };
       app.querySelectorAll('[data-to]').forEach(x => x.onclick = () => {
         if (out) return;
-        if (S.pen.give === me.i && !S.pen.who.length) { picks.push(x.dataset.to); if (picks.length === S.pen.n) out = { t: 'give', q: S.qi, to: picks }; } else out = { t: 'sh', q: S.qi, to: x.dataset.to };
+        picks.push(x.dataset.to); if (picks.length === S.pen.n) out = { t: 'give', q: S.qi, to: picks };
         if (out) put(out); render(true);
       });
       return;
@@ -500,9 +498,8 @@ function player(room) {
     const grid = no => `<div class="vote">${S.ps.filter(x => x.i !== me.i && !no.includes(x.i)).map(x => `<button data-to="${x.i}" class="${cnt(x.i) ? 'sel' : ''}" ${out ? 'disabled' : ''}>${av(x.c)}${esc(x.n)}${cnt(x.i) ? ` ${cnt(x.i)}×` : ''}</button>`).join('')}</div>`;
     if (!P.r) return '<main class="res"><div class="sign blik">Výtahová kontrola</div><h2>Kdo to schytá?</h2><p>Koukej na televizi.</p></main>';
     if (P.give === me.i && !P.who.length) return `<main class="q"><h2>${P.x ? 'Komu dáš úkol?' : `Rozdej ${sips(P.n)}`}</h2><p class="why">${out ? 'Posílám…' : P.x ? esc(P.x) : `Klepni na oběť. Zbývá ${P.n - picks.length}, jeden člověk může schytat i víc.`}</p>${grid([])}</main>`;
-    if (at < 0) return `<main class="res"><h2>${P.from === me.i ? 'Štít zabral' : P.give === me.i ? 'Rozdáno' : 'Jsi v suchu'}</h2><p>${P.who.length ? `Schytává to: <b>${P.who.map(nm).join(', ')}</b>` : `<b>${nm(P.give)}</b> právě vybírá oběť.`}</p></main>`;
-    if (shield && p.sh) return `<main class="q"><h2>Na koho to hodíš?</h2><p class="why">${out ? 'Posílám…' : 'Štít máš na celou hru jen jeden.'}</p>${grid(P.who)}</main>`;
-    return `<main class="res"><div class="sign">${PEN[P.k][0]}</div><h2>Schytáváš to ty</h2><p class="hit">${P.x ? esc(P.x) : `Piješ ${sips(P.cnt ? P.cnt[at] : P.n)}`}</p>${P.k !== 'vsichni' && S.ps.length > P.who.length ? p.sh ? '<button class="btn" id="sh">Použít štít</button><p class="soft">Trest hodíš na někoho jiného. Štít máš na celou hru jen jeden.</p>' : '<p class="soft">Štít už nemáš.</p>' : ''}</main>`;
+    if (at < 0) return `<main class="res"><h2>${P.give === me.i ? 'Rozdáno' : 'Jsi v suchu'}</h2><p>${P.who.length ? `Schytává to: <b>${P.who.map(nm).join(', ')}</b>` : `<b>${nm(P.give)}</b> právě vybírá oběť.`}</p></main>`;
+    return `<main class="res"><div class="sign">${PEN[P.k][0]}</div><h2>Schytáváš to ty</h2><p class="hit">${P.x ? esc(P.x) : `Piješ ${sips(P.cnt ? P.cnt[at] : P.n)}`}</p></main>`;
   }
   function joinForm() {
     const y = scrollY, used = S.ps.map(x => x.c), old = $('#nick'), foc = old && document.activeElement === old, sel = foc && old.selectionStart;

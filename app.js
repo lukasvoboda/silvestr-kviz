@@ -248,12 +248,16 @@ function host(saved) {
     if (q.t === 'tip') r.near = A.filter(([i]) => G.players.some(p => p.i === i)).sort((x, y) => Math.abs(x[1].v - q.ans) - Math.abs(y[1].v - q.ans)).slice(0, 3).map(([i, a]) => [i, a.v]);
     G.res = r; go('rev'); Music.ding();
   }
-  // výtahová kontrola: kdo pije a za co. Nikdo to neschytá dvakrát za sebou.
-  function makePen() {
+  // výtahová kontrola: kdo pije a za co. Nikdo to neschytá dvakrát za sebou, jen nejhorší tip platí po každé tipovačce.
+  function makePen(po) {
     const q = Q(), last = G.last || [], dry = i => !last.includes(i), ps = G.players;
     if (G.drink === 'off' || ps.length < 2 || G.qi === QS.length - 1) return null;
     let k, who = [], give = null;
-    if (q.last) {
+    const tipy = q.t === 'tip' && !po ? ps.filter(p => G.ans[p.i]).sort((a, b) => Math.abs(G.ans[b.i].v - q.ans) - Math.abs(G.ans[a.i].v - q.ans)) : [];
+    if (tipy.length > 1) {
+      const d = p => Math.abs(G.ans[p.i].v - q.ans), top = tipy.filter(p => d(p) === d(tipy[0])); // při shodě přednost má, kdo nepil naposledy
+      k = 'vedle'; who = [pick(top.some(p => dry(p.i)) ? top.filter(p => dry(p.i)) : top).i];
+    } else if (q.last) {
       const low = sorted(ps).reverse().filter(p => dry(p.i)); if (!low.length) return null;
       k = 'patro'; who = [pick(low.filter(p => p.s === low[0].s)).i];
     } else {
@@ -270,16 +274,13 @@ function host(saved) {
         if (solo.length && A.length > 2) add('samotar', pick(solo));
         if (good === 1) add('sprt', [], A.find(a => a.v === q.ok).i);
         if (ps.length > 2 && ps.length - good > ps.length / 2) add('vsichni', ps.map(p => p.i));
-      } else if (A.length > 1) {
-        const o = [...A].sort((a, b) => Math.abs(a.v - q.ans) - Math.abs(b.v - q.ans));
-        add('vedle', [o[o.length - 1].i].filter(dry)); add('sprt', [], o[0].i);
       }
-      const fresh = opt.filter(o => o.k !== G.pk); if (!fresh.length) return null;
-      ({ k, who, give } = pick(fresh));
+      const fresh = opt.filter(o => o.k !== G.pk || o.k === 'snek'); if (!fresh.length) return null;
+      ({ k, who, give } = Math.random() < .5 && fresh.find(o => o.k === 'snek') || pick(fresh)); // nejpomalejší má přednost
     }
-    G.np = G.qi + 2 + Math.floor(Math.random() * 3); G.pk = k;
+    if (k !== 'vedle') G.np = G.qi + 2 + Math.floor(Math.random() * 3); G.pk = k;
     const bez = G.drink === 'bez', P = { k, who, give, r: 0, n: k === 'sprt' && bez ? 1 : PEN[k][2] };
-    if (bez || k === 'patro' || (who.length === 1 && Math.random() < .5)) {
+    if (bez || k === 'patro' || (k !== 'vedle' && who.length === 1 && Math.random() < .5)) {
       if (who.length > 1) P.x = pick(GROUP);
       else {
         const all = TASKS.map((_, i) => i).filter(i => !(bez && TASKS[i].p)); let free = all.filter(i => !(G.used || []).includes(i));
@@ -328,7 +329,7 @@ function host(saved) {
     if (G.phase === 'cat') return go('q');
     if (G.phase === 'q') return reveal();
     if (G.phase === 'rev') { const P = makePen(); return P ? pen(P) : onward(); }
-    if (G.phase === 'pen') return onward();
+    if (G.phase === 'pen') { const P = G.pen.k === 'vedle' && Q().last && (G.last = G.pen.who, makePen(true)); return P ? pen(P) : onward(); } // po poslední tipovačce ještě poslední patro
     if (G.phase === 'vyz') return vyzva();
     if (G.phase === 'board') return ride(() => { do G.qi++; while (!has(G.qi)); Music.ding(); go('cat'); });
   }

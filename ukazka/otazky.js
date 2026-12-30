@@ -43,7 +43,7 @@ window.UKAZKA = {
       cat: 'Každé kolo je jedno patro. Ukázka má čtyři, ostrá hra sedm.',
       q: q.foto ? 'Fotka se postupně zaostřuje. V ostré hře tu budou skutečné fotky naší party.' : q.snd ? 'Hudební hádanka. Melodie zazní třikrát a pokaždé skončí moc brzo.' : q.t === 'tip' ? 'Tipovačka. Na telefonu nastavíš číslo. O body rozhoduje přesnost, ne rychlost.' : q.t === 'soud' ? 'Lidový soud. Hlasujete o sobě navzájem a body má, kdo hlasuje s většinou.' : 'Všichni odpovídají naráz na telefonu. Čím rychlejší správná odpověď, tím víc bodů. Za správné odpovědi v řadě je bonus.',
       rev: q.t === 'soud' ? 'Odsouzený dostane 300 bodů odškodné. V picím režimu pije podle počtu hlasů.' : 'Vyhodnocení vidí všichni ve stejnou chvíli. Na telefonu máš svoje body a pořadí.',
-      pen: 'Výtahová kontrola přijde vždycky po pár otázkách. Někdo pije, plní úkol, nebo rozdává. V lobby jde přepnout jen na úkoly nebo úplně vypnout.',
+      pen: 'Výtahová kontrola přijde po každé tipovačce a jinak po pár otázkách. Někdo pije, plní úkol, nebo rozdává. V lobby jde přepnout jen na úkoly nebo úplně vypnout.',
       vyz: ['Výzva pro celou místnost. Čas pouští quiz master tady na televizi.', 'Všichni plní výzvu a quiz master sleduje, komu to jde.', 'Quiz master naklikne tři nejlepší v pořadí. Dostanou 500, 300 a 200 bodů.'][G.vz?.st || 0],
       board: 'Mezipatro. Půl minuty pauza na pití a tanec, z telefonu posíláš panáčkovi taneček. Kdo vede, vymýšlí pravidlo na další kolo.',
       end: 'Konec ukázky. Ostrá hra bude mít sedm pater a úplně jiné otázky.',

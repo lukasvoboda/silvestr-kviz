@@ -33,24 +33,32 @@ function home(msg) {
   <button class="btn" id="jo">Nastoupit do hry</button>
   <div class="row" style="justify-content:center">${can ? '<button class="ghost" id="old">Pokračovat v rozehrané hře</button>' : ''}<button class="ghost" id="new">Spustit hru na televizi</button></div></main>`;
   $('#jo').onclick = () => { try { history.replaceState(null, '', '#hra'); } catch {} player(ROOM); };
-  $('#new').onclick = () => { Music.start(); host(null); };
+  $('#new').onclick = () => { Music.start(); host(null, true); };
   if (can) $('#old').onclick = () => { Music.start(); host(old); };
 }
 
 /* ---------- moderátor: jediný, kdo počítá body ---------- */
-function host(saved) {
+function host(saved, ask) {
   document.body.className = 'wide'; awake();
   const G = saved || { id: rnd(8), phase: 'lobby', qi: 0, players: [], ans: {}, res: null, auto: true };
   let end = 0, playing = false, busy = false, autoAt = 0, lastTick = 0, seen = {}, gone = G.gone || (G.gone = []);
   if (saved && G.phase === 'q') end = Date.now() + SECS[QS[G.qi].t] * 1000; // po obnovení stránky otázka běží znovu
+  // moderátor smí být jen jeden: h = tahle obrazovka, b = kdy převzala hru; novější vyhrává
+  const me = rnd(8); let born = Date.now(), other = null, off = false, waiting = !!ask, since = Date.now();
+  const rival = m => {
+    if (off || typeof m.h !== 'string' || m.h === me || typeof m.b !== 'number') return;
+    if (waiting) { other = m; return; }
+    if (Date.now() - since < 4000) { if (m.b >= born) born = m.b + 1; return; }
+    if (m.b > born) { off = true; G.phase = 'end'; $('iframe')?.remove(); if (Music.on) Music.toggle(); app.innerHTML = '<main class="home"><h2 style="font-size:clamp(30px,5vw,52px)">Hru převzala jiná obrazovka</h2><p>Tuhle můžeš zavřít, nebo na ní nastoupit jako hráč.</p><button class="btn" id="jo">Nastoupit do hry</button></main>'; $('#jo').onclick = () => { location.hash = 'hra'; }; }
+  };
   const Q = () => QS[G.qi];
   const save = () => { G.at = Date.now(); store.set('sk-host', G); };
   const online = p => Date.now() - (seen[p.i] || 0) < 14000;
-  const pub = () => ({ g: G.id, v: Date.now(), ph: G.phase, qi: G.qi, left: Math.max(0, end - Date.now()), got: Object.keys(G.ans), res: G.res, gone, ps: G.players.map(({ i, n, c, s }) => ({ i, n, c, s })) });
-  const cast = () => Net.send('s', pub());
+  const pub = () => ({ h: me, b: born, g: G.id, v: Date.now(), ph: G.phase, qi: G.qi, left: Math.max(0, end - Date.now()), got: Object.keys(G.ans), res: G.res, gone, ps: G.players.map(({ i, n, c, s }) => ({ i, n, c, s })) });
+  const cast = () => { if (!off && !waiting) Net.send('s', pub()); };
 
   Net.join(ROOM, 'p', m => {
-    if (typeof m.i !== 'string' || !/^[A-Z]{6}$/.test(m.i) || typeof m.k !== 'string' || gone.includes(m.i)) return;
+    if (off || waiting || typeof m.i !== 'string' || !/^[A-Z]{6}$/.test(m.i) || typeof m.k !== 'string' || gone.includes(m.i)) return;
     let p = G.players.find(x => x.i === m.i);
     if (p && p.k !== m.k) return;
     if (!p) {
@@ -70,7 +78,7 @@ function host(saved) {
       save(); cast(); count();
       if (G.players.every(x => G.ans[x.i] || !online(x))) setTimeout(() => G.phase === 'q' && m.q === G.qi && reveal(), 700);
     }
-  }, linkInfo);
+  }, linkInfo, rival);
 
   function reveal() {
     const q = Q(), g = {}, r = { g }, A = Object.entries(G.ans);
@@ -150,6 +158,7 @@ function host(saved) {
     if ($('#bye')) $('#bye').onclick = () => { store.del('sk-host'); location.hash = ''; location.reload(); };
   }
   setInterval(() => {
+    if (off || waiting) return;
     const now = Date.now();
     if (G.phase === 'q') {
       paintTime(end - now, SECS[Q().t] * 1000);
@@ -160,7 +169,15 @@ function host(saved) {
   }, 100);
   setInterval(cast, 2000);
   addEventListener('beforeunload', e => { if (G.phase !== 'lobby' && G.phase !== 'end') e.preventDefault(); });
-  draw();
+  if (!waiting) return draw();
+  const begin = () => { waiting = false; since = Date.now(); if (other) born = Math.max(Date.now(), other.b + 1); draw(); cast(); };
+  app.innerHTML = '<main class="home"><h2 style="font-size:clamp(30px,5vw,52px)">Chystám výtah</h2></main>';
+  setTimeout(() => {
+    if (!other) return begin();
+    app.innerHTML = `<main class="home"><h2 style="font-size:clamp(30px,5vw,52px)">Hra už běží na jiné obrazovce</h2><p>${other.ps?.length ? `Hráčů ve výtahu: ${+other.ps.length}.` : 'Zatím v ní nikdo není.'} Chceš hrát s nimi, nebo ji ukončit a začít novou tady?</p><button class="btn" id="jo">Nastoupit do hry</button><button class="ghost" id="tk">Ukončit ji a začít novou tady</button></main>`;
+    $('#jo').onclick = () => { location.hash = 'hra'; };
+    $('#tk').onclick = begin;
+  }, 4500);
 }
 function paintTime(left, total) {
   const b = $('.bar'); if (!b) return;

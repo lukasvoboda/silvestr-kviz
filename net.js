@@ -5,13 +5,13 @@ const Net = (() => {
   const URLS = window.name === 'hra' && parent !== self ? [] : local ? local.split(',') : ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
   const cs = [];
   return {
-    join(room, sub, onMsg, onLink) {
+    join(room, sub, onMsg, onLink, onHost) {
       const base = `silvestr-kviz-2026/${room}/`;
       for (const u of URLS) {
         const c = mqtt.connect(u, { clientId: 'sk' + Math.random().toString(36).slice(2, 12), reconnectPeriod: 2000, connectTimeout: 8000, keepalive: 20, clean: true });
-        c.on('connect', () => { c.subscribe(base + sub, { qos: 0 }); onLink(); });
+        c.on('connect', () => { c.subscribe(onHost ? [base + sub, base + 's'] : base + sub, { qos: 0 }); onLink(); });
         c.on('close', onLink); c.on('error', () => {});
-        c.on('message', (_, m) => { let d; try { d = JSON.parse(m.toString()); } catch { return; } if (d && typeof d === 'object') onMsg(d); });
+        c.on('message', (t, m) => { let d; try { d = JSON.parse(m.toString()); } catch { return; } if (d && typeof d === 'object') (onHost && t === base + 's' ? onHost : onMsg)(d); });
         cs.push(c);
       }
       // hráč na stejném zařízení (okno uvnitř obrazovky moderátora) jede napřímo, i bez internetu

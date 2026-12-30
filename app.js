@@ -2,7 +2,9 @@
 const PAGE = '<!DOCTYPE html>' + document.documentElement.outerHTML; // čistá stránka pro hráče na stejném zařízení
 const $ = s => document.querySelector(s), app = $('#app');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }, del(k) { try { localStorage.removeItem(k); } catch {} } };
+const UK = window.UKAZKA; // ukázková hra ve složce ukazka: vlastní otázky, vysvětlivky a cviční hráči
+const klic = k => UK ? k.replace(/^sk-/, 'uk-') : k; // rozehraná ostrá hra a ukázka se nesmí přepsat
+const store = { get(k) { try { return JSON.parse(localStorage.getItem(klic(k))); } catch { return null; } }, set(k, v) { try { localStorage.setItem(klic(k), JSON.stringify(v)); } catch {} }, del(k) { try { localStorage.removeItem(klic(k)); } catch {} } };
 const rnd = n => { const A = 'ABCDEFGHJKLMNPRSTUVXYZ', b = crypto.getRandomValues(new Uint8Array(n)); return [...b].map(x => A[x % A.length]).join(''); };
 const nf = v => Number(v).toLocaleString('cs-CZ', { maximumFractionDigits: 2 });
 const av = id => `<span class="av">${face(id)}</span>`;
@@ -31,9 +33,9 @@ const sure = (b, fn) => b.onclick = () => { if (b.dataset.ok) return fn(); const
 function home(msg) {
   document.body.className = 'wide';
   const old = store.get('sk-host'), can = old && Date.now() - old.at < 864e5 && old.phase !== 'end' && CODE.test(old.room);
-  app.innerHTML = `<main class="home"><h1>Výtah do roku 2027</h1><div class="sign">${CATS.length} pater ▲</div>
+  app.innerHTML = `<main class="home"><h1>Výtah do roku 2027</h1><div class="sign">${UK ? 'Ukázková jízda' : `${CATS.length} pater`} ▲</div>
   <div class="lift">${['trump', 'noskova', 'babis', 'jimothy', 'swift', 'haaland', 'pavel', 'badbunny'].map(av).join('')}<i class="dr"></i><i class="dr"></i></div>
-  <p>${msg ? esc(msg) : 'Silvestrovský kvíz pro celou partu. Každý hraje na svém telefonu.'}</p>
+  <p>${msg ? esc(msg) : UK ? 'Zkrácená hra s jinými otázkami. Ukáže všechno, co vás na Silvestra čeká.' : 'Silvestrovský kvíz pro celou partu. Každý hraje na svém telefonu.'}</p>
   <form id="jf"><input type="text" id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="KÓD" aria-label="Kód z televize"><button class="btn">Nastoupit</button></form>
   <p class="soft">Kód najdeš na televizi. Hru zakládá jen jeden člověk, ten u televize.</p>
   <div class="row" style="justify-content:center">${can ? `<button class="ghost" id="old">Pokračovat ve hře ${esc(old.room)}</button><button class="ghost" id="del">Smazat hru ${esc(old.room)}</button>` : ''}<button class="ghost" id="new">Založit hru na televizi</button></div></main>`;
@@ -84,7 +86,7 @@ function emote(i, e) {
 
 /* ---------- fotky party: zůstávají jen v tomhle prohlížeči ---------- */
 const spolu = l => l.length > 1 ? `${l.slice(0, -1).join(', ')} a ${l[l.length - 1]}` : l[0] || '';
-let Fotky = (store.get('sk-fotky') || []).map(f => ({ d: f.d, l: (f.l || []).filter(n => PARTA.includes(n)) }));
+let Fotky = UK ? UK.fotky : (store.get('sk-fotky') || []).map(f => ({ d: f.d, l: (f.l || []).filter(n => PARTA.includes(n)) }));
 const MAXF = QS.filter(q => q.foto).length;
 function saveFotky() { try { localStorage.setItem('sk-fotky', JSON.stringify(Fotky)); return true; } catch { return false; } }
 // jména z názvu souboru: „Adam a Tom.jpg“, „adam_tom (1).jpg“, „AdamTom2.jpg“. Název sám se nikam neukládá.
@@ -166,7 +168,7 @@ function host(saved) {
   const pub = () => ({ h: me, b: born, g: G.id, v: Date.now(), ph: G.phase, qi: G.qi, pz: paused ? 1 : 0, left: Math.max(0, end - (paused || Date.now())), got: Object.keys(G.ans), qx: (({ a, ok, no, of, why, foto }) => QS[G.qi].c === FC ? { a, ok, no, of, why, foto } : null)(Q()), res: G.res, gone, dr: G.drink, vz: G.phase === 'vyz' || G.phase === 'board' ? G.vz : null, pen: G.phase === 'pen' ? G.pen : null, ps: G.players.map(({ i, n, c, s }) => ({ i, n, c, s })) });
   const cast = () => { if (!off) Net.send('s', pub()); };
 
-  Net.join(G.room, 'p', m => {
+  const prijmi = m => {
     if (off || typeof m.i !== 'string' || !/^[A-Z]{6}$/.test(m.i) || typeof m.k !== 'string' || gone.includes(m.i)) return;
     let p = G.players.find(x => x.i === m.i);
     if (p && p.k !== m.k) return;
@@ -194,7 +196,36 @@ function host(saved) {
       save(); cast(); count();
       if (G.players.every(x => G.ans[x.i] || !online(x))) setTimeout(() => G.phase === 'q' && m.q === G.qi && reveal(), 700);
     }
-  }, linkInfo, rival);
+  };
+  Net.join(G.room, 'p', prijmi, linkInfo, rival);
+  if (UK) boti();
+
+  // cviční hráči v ukázce: odpovídají, tancují a rozdávají loky sami
+  function boti() {
+    const vote = {}; let dal = 0;
+    setInterval(() => {
+      if (off || paused) return;
+      const my = G.players.filter(p => p.k === 'bot'), q = Q(), t = Date.now(); my.forEach(p => seen[p.i] = t);
+      if (G.phase === 'q') {
+        const id = G.qi + ':' + Math.round((end - SECS[q.t] * 1000) / 1000);
+        for (const p of my) {
+          const k = p.i + id; vote[k] ??= t + 2500 + Math.random() * 9500;
+          if (G.ans[p.i] || t < vote[k]) continue;
+          const v = q.t === 'abcd' ? Math.random() < .5 ? q.ok : Math.floor(Math.random() * 4) : q.t === 'tip' ? Math.round(Math.min(q.max, Math.max(q.min, q.ans * (.6 + Math.random() * .9)))) : pick(G.players).i;
+          prijmi({ t: 'ans', i: p.i, k: 'bot', q: G.qi, v });
+        }
+      }
+      const P = G.pen, g = G.phase === 'pen' && P.r && !P.who.length && my.find(p => p.i === P.give);
+      if (!g) dal = 0; else if (!dal) dal = t + 3500; else if (t > dal) { dal = 0; prijmi({ t: 'give', i: g.i, k: 'bot', q: G.qi, to: Array.from({ length: P.n }, () => pick(G.players.filter(x => x !== g)).i) }); }
+    }, 300);
+  }
+  const jeBot = () => G.players.some(p => p.k === 'bot');
+  function prepniBoty() {
+    if (jeBot()) { G.players = G.players.filter(p => p.k !== 'bot'); save(); draw(); cast(); return popisBo(); }
+    UK.boti.forEach(([n, c]) => prijmi({ t: 'join', i: rnd(6), k: 'bot', n, c: G.players.some(p => p.c === c) ? CHARS.find(x => !G.players.some(p => p.c === x.id))?.id : c }));
+    draw(); popisBo();
+  }
+  const popisBo = () => { if ($('#bo')) $('#bo').textContent = jeBot() ? 'Odebrat cvičné hráče' : 'Přidat 5 cvičných hráčů'; };
 
   function reveal() {
     const q = Q(), g = {}, r = { g }, A = Object.entries(G.ans);
@@ -225,7 +256,7 @@ function host(saved) {
       const low = sorted(ps).reverse().filter(p => dry(p.i)); if (!low.length) return null;
       k = 'patro'; who = [pick(low.filter(p => p.s === low[0].s)).i];
     } else {
-      if (q.t === 'soud' || G.qi < (G.np ?? 2)) return null;
+      if (q.t === 'soud' || G.qi < (G.np ?? (UK ? 0 : 2))) return null;
       const A = ps.filter(p => G.ans[p.i]).map(p => ({ i: p.i, ...G.ans[p.i] })), sleepy = ps.filter(p => !G.ans[p.i] && online(p)).map(p => p.i), opt = [];
       const add = (k, who, give = null) => (who.length || give) && opt.push({ k, who, give });
       const slow = sleepy.length ? sleepy : A.length > 1 ? [A.reduce((a, b) => b.l < a.l ? b : a).i] : [];
@@ -266,7 +297,7 @@ function host(saved) {
     if (G.phase === 'pen') G.last = G.pen.k === 'vsichni' ? [] : G.pen.who;
     if (Q().last) {
       if (G.qi === QS.length - 1) return go('end');
-      G.vz = null; if (G.noVyz || !G.players.length) return go('board');
+      G.vz = null; if (G.noVyz || !G.players.length || UK && Q().c) return go('board'); // ukázce stačí jedna výzva
       if (!G.vl?.length) { const all = VYZVY.map((_, i) => i), n = CATS.length - 1; G.vl = mix([...all.slice(0, 3), ...mix(all.slice(3)).slice(0, Math.max(0, n - 3))]); }
       G.vz = { k: G.vl.shift(), st: 0, top: [] }; return go('vyz');
     }
@@ -328,13 +359,13 @@ function host(saved) {
       if (!hid) { if (!$('.dock')) dock(); $('#next').textContent = nextTxt(); return; }
     } }
     const url = location.origin + location.pathname + location.search + '#' + G.room, q = Q();
-    const head = `<header>${floors(G.phase === 'lobby' ? -1 : G.phase === 'end' ? CATS.length : q.c)}<div class="tools">${G.phase !== 'lobby' ? `<span>Kód <b class="pts">${G.room}</b></span>` : ''}${G.phase !== 'end' ? '<button class="ghost" id="stop">Zastavit hru</button>' : ''}<button class="ghost" id="mus">${Music.on ? 'Ztlumit hudbu' : 'Pustit hudbu'}</button></div></header>`;
+    const head = `<header>${floors(G.phase === 'lobby' ? -1 : G.phase === 'end' ? CATS.length : q.c)}<div class="tools">${G.phase !== 'lobby' ? `<span>Kód <b class="pts">${G.room}</b></span>` : ''}${G.phase !== 'end' ? '<button class="ghost" id="stop">Zastavit hru</button>' : ''}<button class="ghost" id="mus">${Music.on ? 'Ztlumit hudbu' : 'Pustit hudbu'}</button></div></header>${UK ? `<p class="popis"><b>Ukázka</b> ${UK.popis(G, q)}</p>` : ''}`;
     let b = '', extra = '';
     if (G.phase === 'lobby') {
       const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
       b = `<main><div class="lobby"><div class="qr">${qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true })}<strong>${G.room}</strong><small>Naskenuj telefonem, nebo otevři ${esc((location.host + location.pathname).replace(/index\.html$/, ''))} a zadej kód</small></div>
       ${stageHTML}</div></main>`;
-      extra = `<button class="ghost" id="play">Hrát i tady</button><label class="ck"><input type="checkbox" id="auto" ${G.auto ? 'checked' : ''}> Pokračovat automaticky</label><button class="ghost" id="dr">Tresty: ${MODES[G.drink]}</button><button class="ghost" id="fo">Fotky party: ${Fotky.length}</button><button class="ghost" id="vy">Výzvy: ${G.noVyz ? 'vypnuté' : 'zapnuté'}</button>`;
+      extra = `<button class="ghost" id="play">Hrát i tady</button><label class="ck"><input type="checkbox" id="auto" ${G.auto ? 'checked' : ''}> Pokračovat automaticky</label><button class="ghost" id="dr">Tresty: ${MODES[G.drink]}</button>${UK ? `<button class="ghost" id="bo">${jeBot() ? 'Odebrat cvičné hráče' : 'Přidat 5 cvičných hráčů'}</button>` : `<button class="ghost" id="fo">Fotky party: ${Fotky.length}</button>`}<button class="ghost" id="vy">Výzvy: ${G.noVyz ? 'vypnuté' : 'zapnuté'}</button>`;
     } else if (G.phase === 'cat') b = `<main class="cat"><div class="num">${q.c + 1}</div><h2>${esc(CATS[q.c].name)}</h2><p>${esc(CATS[q.c].sub)}</p></main>`;
     else if (G.phase === 'q' || G.phase === 'rev') {
       const R = G.phase === 'rev' && G.res; let mid = '';
@@ -368,6 +399,7 @@ function host(saved) {
     if ($('#next')) $('#next').onclick = nextStep;
     if ($('#auto')) $('#auto').onchange = e => { G.auto = e.target.checked; save(); };
     if ($('#fo')) $('#fo').onclick = () => fotkyPanel(() => { if ($('#fo')) $('#fo').textContent = `Fotky party: ${Fotky.length}`; });
+    if ($('#bo')) $('#bo').onclick = prepniBoty;
     if ($('#vy')) $('#vy').onclick = e => { G.noVyz = !G.noVyz; e.target.textContent = `Výzvy: ${G.noVyz ? 'vypnuté' : 'zapnuté'}`; save(); };
     if ($('#dr')) $('#dr').onclick = e => { const k = Object.keys(MODES); G.drink = k[(k.indexOf(G.drink) + 1) % 3]; e.target.textContent = `Tresty: ${MODES[G.drink]}`; save(); cast(); };
     if ($('#stage') && G.phase === 'board') { const s = sorted(G.players); stageSync(s, true); setTimeout(() => party() && s[0] && emote(s[0].i, 0), 900); }
@@ -376,7 +408,7 @@ function host(saved) {
       playing = true; dock();
       const f = document.createElement('iframe'); f.name = 'hra-' + G.room; f.srcdoc = PAGE; f.title = 'Hra'; document.body.append(f);
     };
-    if ($('#again')) $('#again').onclick = () => { G.players.forEach(p => { p.s = 0; p.st = 0; }); G.pen = null; G.vz = null; G.vl = null; G.last = []; G.np = 2; G.pk = ''; G.qi = 0; G.ans = {}; G.res = null; go('lobby'); };
+    if ($('#again')) $('#again').onclick = () => { G.players.forEach(p => { p.s = 0; p.st = 0; }); G.pen = null; G.vz = null; G.vl = null; G.last = []; G.np = UK ? 0 : 2; G.pk = ''; G.qi = 0; G.ans = {}; G.res = null; go('lobby'); };
     if ($('#bye')) $('#bye').onclick = () => { store.del('sk-host'); location.hash = ''; location.reload(); };
   }
   setInterval(() => {

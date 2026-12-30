@@ -83,33 +83,44 @@ function emote(i, e) {
 }
 
 /* ---------- fotky party: zůstávají jen v tomhle prohlížeči ---------- */
-let Fotky = store.get('sk-fotky') || [];
+const spolu = l => l.length > 1 ? `${l.slice(0, -1).join(', ')} a ${l[l.length - 1]}` : l[0] || '';
+let Fotky = (store.get('sk-fotky') || []).map(f => ({ d: f.d, l: (f.l || []).filter(n => PARTA.includes(n)) }));
 const MAXF = QS.filter(q => q.foto).length;
 function saveFotky() { try { localStorage.setItem('sk-fotky', JSON.stringify(Fotky)); return true; } catch { return false; } }
+// jména z názvu souboru: „Adam a Tom.jpg“, „adam_tom (1).jpg“, „AdamTom2.jpg“. Název sám se nikam neukládá.
+const PREZ = { luky: 'Lukáš', simi: 'Šimon', tomas: 'Tom', tomik: 'Tom', vitek: 'Víťa', tereza: 'Terka', terezka: 'Terka', anna: 'Anička', jakub: 'Kuba' };
+const holy = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+function jmenaZ(nazev) {
+  const t = holy(nazev).replace(/\.[^.]*$/, '').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z]+/);
+  return PARTA.filter(n => t.some(x => x === holy(n).toLowerCase() || PREZ[x] === n));
+}
 async function shrink(file) {
   const u = URL.createObjectURL(file);
   try {
     const im = new Image(); im.src = u; await im.decode();
     const k = Math.min(1, 900 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
     c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
-    return c.toDataURL('image/jpeg', .8);
+    let d, ql = .82; do d = c.toDataURL('image/jpeg', ql); while (d.length > 300000 && (ql -= .1) > .3); // dvanáct fotek se tak vejde do úložiště prohlížeče
+    return d;
   } finally { URL.revokeObjectURL(u); }
 }
 function fotkyPanel(done) {
   const o = document.createElement('div'); o.className = 'pause'; document.body.append(o); let msg = '';
   const paint = () => {
-    o.innerHTML = `<div class="fp" role="dialog" aria-modal="true" aria-label="Fotky party"><h2>Fotky party</h2><p>Ke každé fotce napiš, kdo na ní je. Fotky zůstanou jen v tomhle prohlížeči a na web se nenahrají.</p>
-      <div class="fl">${Fotky.map((f, i) => `<div><img src="${f.d}" alt=""><input type="text" data-n="${i}" maxlength="24" placeholder="Kdo je na fotce?" aria-label="Kdo je na fotce ${i + 1}" value="${esc(f.n)}"><button class="ghost" data-x="${i}">Smazat</button></div>`).join('')}</div>
+    const y = $('.fl')?.scrollTop || 0;
+    o.innerHTML = `<div class="fp" role="dialog" aria-modal="true" aria-label="Fotky party"><h2>Fotky party</h2><p>Ke každé fotce naklikej všechny, kdo na ní jsou. Když se soubor jmenuje třeba „Adam a Tom.jpg“, jména se vyplní sama. Fotky zůstanou jen v tomhle prohlížeči a na web se nenahrají.</p>
+      <div class="fl">${Fotky.map((f, i) => `<div><img src="${f.d}" alt=""><div class="lidi">${PARTA.map(n => `<button data-i="${i}" data-n="${n}" aria-pressed="${f.l.includes(n)}">${n}</button>`).join('')}</div><button class="ghost" data-x="${i}">Smazat</button></div>`).join('')}</div>
       ${msg ? `<p class="soft">${esc(msg)}</p>` : ''}${Fotky.length < MAXF ? `<label class="btn">Vybrat fotky<input type="file" id="ff" accept="image/*" multiple hidden></label>` : ''}<button class="ghost" id="fd">Hotovo</button></div>`;
-    o.querySelectorAll('[data-n]').forEach(e => e.oninput = () => { Fotky[e.dataset.n].n = e.value; saveFotky(); });
+    $('.fl').scrollTop = y;
+    o.querySelectorAll('[data-n]').forEach(e => e.onclick = () => { const f = Fotky[e.dataset.i], n = e.dataset.n; f.l = PARTA.filter(x => x === n ? !f.l.includes(n) : f.l.includes(x)); e.setAttribute('aria-pressed', f.l.includes(n)); saveFotky(); });
     o.querySelectorAll('[data-x]').forEach(e => e.onclick = () => { Fotky.splice(+e.dataset.x, 1); msg = ''; saveFotky(); paint(); });
     if ($('#ff')) $('#ff').onchange = async e => {
       const fs = [...e.target.files], free = MAXF - Fotky.length; let bad = 0; msg = 'Připravuji fotky.'; paint();
-      for (const f of fs.slice(0, free)) try { Fotky.push({ d: await shrink(f), n: '' }); } catch { bad++; }
+      for (const f of fs.slice(0, free)) try { Fotky.push({ d: await shrink(f), l: jmenaZ(f.name) }); } catch { bad++; }
       msg = [bad ? `${bad}× se fotku nepovedlo otevřít. Ulož ji jako JPG a zkus to znovu.` : '', fs.length > free ? `Vejde se nejvýš ${MAXF} fotek.` : '', saveFotky() ? '' : 'Prohlížeč si fotky neuloží, po obnovení stránky je vyber znovu.'].filter(Boolean).join(' '); paint();
     };
     $('#fd').onclick = () => {
-      if (Fotky.some(f => !f.n.trim())) { msg = 'U některé fotky chybí jméno. Doplň ho, nebo fotku smaž.'; return paint(); }
+      if (Fotky.some(f => !f.l.length)) { msg = 'U některé fotky chybí jméno. Vyber ho, nebo fotku smaž.'; return paint(); }
       o.remove(); done();
     };
   };
@@ -139,11 +150,14 @@ function host(saved) {
     return { ...q, no: run.indexOf(G.qi) + 1, of: run.length, ...(f ? { a: f.a, ok: f.ok, why: `Na fotce: ${f.a[f.ok]}. Bylo to poznat, nebo to chtělo ještě jeden panák?` } : {}) };
   };
   const setFotky = () => {
-    const F = Fotky.map((f, ix) => ({ ix, n: f.n.trim() })).filter(f => f.n), low = x => x.toLowerCase();
-    G.fo = mix(F).slice(0, MAXF).map(({ ix, n }) => {
-      const no = [], add = l => { for (const x of l) if (no.length < 3 && low(x) !== low(n) && !no.some(y => low(y) === low(x))) no.push(x); };
-      add(mix(F.map(f => f.n))); add(mix(G.players.map(p => p.n))); add(['Soused odvedle', 'Nikdo z nás', 'Kolega z práce']);
-      const a = mix([n, ...no]); return { ix, a, ok: a.indexOf(n) };
+    // špatné možnosti: stejný počet lidí z party, u skupin se vždycky aspoň jeden liší
+    G.fo = mix(Fotky.map((f, ix) => ({ ix, l: f.l })).filter(f => f.l.length)).slice(0, MAXF).map(({ ix, l }) => {
+      const jm = l => spolu(PARTA.filter(n => l.includes(n))), a = [jm(l)], cizi = PARTA.filter(n => !l.includes(n));
+      for (let t = 0; a.length < 4 && t < 500; t++) {
+        const k = cizi.length ? 1 + Math.floor(Math.random() * Math.min(l.length, cizi.length)) : 0;
+        const x = jm(k ? [...mix(l).slice(k), ...mix(cizi).slice(0, k)] : mix(l).slice(1)); if (x && !a.includes(x)) a.push(x);
+      }
+      const m = mix(a); return { ix, a: m, ok: m.indexOf(a[0]) };
     });
   };
   const party = () => (G.phase === 'lobby' || G.phase === 'board') && !!$('#stage');

@@ -223,3 +223,5 @@ body:has(.lobby) :is(header,main,footer){max-width:1800px}.lobby{width:100%}
 .vybrat{width:100%;max-width:1100px;grid-template-columns:repeat(auto-fit,minmax(104px,128px));justify-content:center}.vybrat button{position:relative}.vybrat em{position:absolute;top:6px;right:8px;font:400 26px/1 var(--display);color:var(--brass);font-style:normal}
 
 .fp{max-width:760px!important;max-height:92vh;overflow:auto}.fl{display:grid;gap:10px;max-height:42vh;overflow:auto}.fl>div{display:flex;gap:12px;align-items:center}.fl img{width:74px;height:74px;object-fit:cover;border-radius:12px;flex:none}.fl input{flex:1;min-width:0}.fl button{width:auto}.fp label.btn{display:block;cursor:pointer}
+
+.lidi{flex:1;display:flex;flex-wrap:wrap;gap:6px}.lidi button{width:auto!important;background:var(--panel);border:2px solid transparent;border-radius:99px;padding:5px 12px;font-weight:700;font-size:15px;min-height:36px}.lidi [aria-pressed=true]{background:var(--brass);color:#3a0a16}

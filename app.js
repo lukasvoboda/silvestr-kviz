@@ -13,6 +13,7 @@ const FC = QS.find(q => q.foto)?.c, L = 'ABCD', MAX = CHARS.length;
 const CODE = /^[A-Z]{4}$/; // každá hra má vlastní kód, takže se hry nikdy nepomíchají
 const floors = ci => `<div class="floors" aria-label="Patro ${ci + 1} z ${CATS.length}">${CATS.map((_, i) => `<b class="${i === ci ? 'on' : i < ci ? 'done' : ''}">${i + 1}</b>`).join('')}</div>`;
 const pick = a => a[Math.floor(Math.random() * a.length)];
+const vyzS = k => VYZVY[k]?.[4] || VYZ_S;
 const pl = (n, a, b, c) => n === 1 ? a : n > 1 && n < 5 ? b : c;
 const sorted = ps => [...ps].sort((a, b) => b.s - a.s || a.n.localeCompare(b.n, 'cs'));
 function boardHTML(ps, mine, limit = 99) {
@@ -297,16 +298,16 @@ function host(saved) {
     if (G.phase === 'pen') G.last = G.pen.k === 'vsichni' ? [] : G.pen.who;
     if (Q().last) {
       if (G.qi === QS.length - 1) return go('end');
-      G.vz = null; if (G.noVyz || !G.players.length || UK && Q().c) return go('board'); // ukázce stačí jedna výzva
-      if (!G.vl?.length) { const all = VYZVY.map((_, i) => i), n = CATS.length - 1; G.vl = mix([...all.slice(0, 3), ...mix(all.slice(3)).slice(0, Math.max(0, n - 3))]); }
-      G.vz = { k: G.vl.shift(), st: 0, top: [] }; return go('vyz');
+      const k = VYZVY.findIndex(v => v[0] === VYZ_PO[Q().c]);
+      G.vz = null; if (G.noVyz || !G.players.length || k < 0) return go('board');
+      G.vz = { k, st: 0, top: [] }; return go('vyz');
     }
     do G.qi++; while (!has(G.qi)); go('q');
   }
   // výzva: 0 zadání, 1 běží čas, 2 quiz master vybírá
   function vyzva() {
     const v = G.vz;
-    if (v.st === 0) { v.st = 1; end = Date.now() + VYZ_S * 1000; Music.ding(); }
+    if (v.st === 0) { v.st = 1; end = Date.now() + vyzS(v.k) * 1000; Music.ding(); }
     else if (v.st === 1) { v.st = 2; end = 0; Music.ding(); }
     else { v.top.forEach((i, k) => { const p = G.players.find(x => x.i === i); if (p) p.s += VYZ_BODY[k]; }); Music.ding(); return go('board'); }
     save(); draw(); cast();
@@ -340,7 +341,7 @@ function host(saved) {
     $('#p2').onclick = () => { save(); leave(1); };
     sure($('#p3'), () => { store.del('sk-host'); leave(2); });
   }
-  const nextTxt = () => ({ lobby: 'Rozjet výtah', cat: 'Na otázku', q: 'Ukončit odpovídání', rev: Q().last ? 'Žebříček' : 'Další otázka', pen: 'Jedeme dál', vyz: ['Spustit 30 vteřin', 'Ukončit čas', G.vz?.top.length ? 'Rozdat body' : 'Nikdo nic nedostane'][G.vz?.st || 0], board: 'O patro výš' })[G.phase];
+  const nextTxt = () => ({ lobby: 'Rozjet výtah', cat: 'Na otázku', q: 'Ukončit odpovídání', rev: Q().last ? 'Žebříček' : 'Další otázka', pen: 'Jedeme dál', vyz: [`Spustit ${vyzS(G.vz?.k)} vteřin`, 'Ukončit čas', G.vz?.top.length ? 'Rozdat body' : 'Nikdo nic nedostane'][G.vz?.st || 0], board: 'O patro výš' })[G.phase];
   const find = i => G.players.find(p => p.i === i) || { n: '?', c: 'jimothy' };
   function count() { const e = $('#cnt'); if (e) e.textContent = `Odpovědělo ${Object.keys(G.ans).length} z ${G.players.length}`; }
 
@@ -383,8 +384,8 @@ function host(saved) {
         b = `<main class="pen"><div class="sign">${PEN[P.k][0]}</div><div class="pf">${show.length > 6 ? `<div class="many">${show.map(p => av(p.c)).join('')}</div>` : show.map(p => `<div><span class="mv ${who.length ? P.mv || 'd0' : 'dance'}">${figure(p.c)}</span><b>${esc(p.n)}</b></div>`).join('')}</div><h2>${t}</h2><p>${why}</p></main>`;
       }
     } else if (G.phase === 'vyz') {
-      const v = G.vz, [n, x, best] = VYZVY[v.k];
-      b = v.st < 2 ? `<main class="pen vyz"><div class="sign ${v.st ? 'blik' : ''}">Výzva</div><h2>${n}</h2><div class="zad">${x}</div>${v.st ? `<div class="big" id="vs">${VYZ_S}</div>` : '<p>Vstaňte od stolu. Quiz master pustí čas a pak vybere tři nejlepší.</p>'}</main>`
+      const v = G.vz, [n, x, best, jak] = VYZVY[v.k];
+      b = v.st < 2 ? `<main class="pen vyz"><div class="sign ${v.st ? 'blik' : ''}">Výzva</div><h2>${n}</h2><div class="zad">${x}</div><p class="jak">${jak}</p>${v.st ? `<div class="big" id="vs">${vyzS(v.k)}</div>` : `<p>Máte ${vyzS(v.k)} vteřin. Čas pustí quiz master, pak vybere tři nejlepší.</p>`}</main>`
         : `<main class="pen vyz"><div class="sign">${n}</div><h2>Kdo byl nejlepší?</h2><p>${best} Klikej v pořadí od prvního: ${VYZ_BODY.join(', ')} bodů.</p><div class="vote vybrat">${G.players.map(p => { const k = v.top.indexOf(p.i); return `<button data-b="${p.i}" class="${k >= 0 ? 'sel' : ''}">${av(p.c)}${esc(p.n)}${k >= 0 ? `<em>${k + 1}.</em>` : ''}</button>`; }).join('')}</div></main>`;
       if (!v.st) extra = '<button class="ghost" id="skip">Přeskočit výzvu</button>';
     } else if (G.phase === 'board') b = `<main><div class="lobby"><div class="rank"><h2>Kdo vede</h2>${boardHTML(G.players, '-', G.drink === 'off' ? 10 : 8)}${G.drink !== 'off' && G.players.length > 1 ? `<p><b>${esc(sorted(G.players)[0].n)}</b> vymýšlí pravidlo na další kolo.</p>` : ''}<p id="nx"></p></div>${stageHTML.replace('id="stage"', `id="stage" data-mid="Mezipatro ${q.c + 1}"`)}</div></main>`;
@@ -408,7 +409,7 @@ function host(saved) {
       playing = true; dock();
       const f = document.createElement('iframe'); f.name = 'hra-' + G.room; f.srcdoc = PAGE; f.title = 'Hra'; document.body.append(f);
     };
-    if ($('#again')) $('#again').onclick = () => { G.players.forEach(p => { p.s = 0; p.st = 0; }); G.pen = null; G.vz = null; G.vl = null; G.last = []; G.np = UK ? 0 : 2; G.pk = ''; G.qi = 0; G.ans = {}; G.res = null; go('lobby'); };
+    if ($('#again')) $('#again').onclick = () => { G.players.forEach(p => { p.s = 0; p.st = 0; }); G.pen = null; G.vz = null; G.last = []; G.np = UK ? 0 : 2; G.pk = ''; G.qi = 0; G.ans = {}; G.res = null; go('lobby'); };
     if ($('#bye')) $('#bye').onclick = () => { store.del('sk-host'); location.hash = ''; location.reload(); };
   }
   setInterval(() => {
@@ -510,7 +511,7 @@ function player(room) {
       const right = q.t === 'abcd' ? `${L[q.ok]}: ${q.a[q.ok]}` : q.t === 'tip' ? `${nf(q.ans)} ${q.unit}` : S.res.top.map(i => S.ps.find(x => x.i === i)?.n).filter(Boolean).join(', ') || 'Nikdo';
       b = `<main class="res"><h2>${t}</h2><div class="gain">+${g}</div><p>${q.t === 'soud' ? 'Odsouzen' : 'Správně je'}: <b>${esc(right)}</b></p><p class="why">${esc(q.why)}</p>${S.res.pij?.includes(me.i) ? `<p class="hit">Piješ ${sips(Math.min(5, S.res.votes))}</p>` : ''}<p class="soft">Jsi na ${rank}. místě z ${S.ps.length}.</p></main>`;
     } else if (S.ph === 'pen' && S.pen) b = penHTML(p);
-    else if (S.ph === 'vyz' && S.vz) b = `<main class="res"><div class="sign">Výzva</div><h2>${VYZVY[S.vz.k][0]}</h2>${S.vz.st < 2 ? `<p class="hit">${VYZVY[S.vz.k][1]}</p>${S.vz.st ? '<div class="big" id="vs"></div>' : '<p class="soft">Připrav se. Čas pustí quiz master.</p>'}` : '<p>Quiz master vybírá tři nejlepší. Teď je ideální chvíle na úplatek.</p>'}</main>`;
+    else if (S.ph === 'vyz' && S.vz) b = `<main class="res"><div class="sign">Výzva</div><h2>${VYZVY[S.vz.k][0]}</h2>${S.vz.st < 2 ? `<p class="hit">${VYZVY[S.vz.k][1]}</p><p class="jak">${VYZVY[S.vz.k][3]}</p>${S.vz.st ? '<div class="big" id="vs"></div>' : '<p class="soft">Připrav se. Čas pustí quiz master.</p>'}` : '<p>Quiz master vybírá tři nejlepší. Teď je ideální chvíle na úplatek.</p>'}</main>`;
     else if (S.ph === 'board') {
       const o = sorted(S.ps), rank = o.findIndex(x => x.s === p.s) + 1, up = o.filter(x => x.s > p.s).pop();
       b = `<main class="res wait"><div class="solo"><span class="mv d0">${figure(p.c)}</span></div><h2>${rank}. místo z ${o.length}</h2><p>${up ? `Před tebou je ${esc(up.n)}, chybí ti ${up.s - p.s} b.` : 'Vedeš. Dej to všem pořádně sežrat.'}</p>${S.vz?.top.includes(me.i) ? `<p class="hit">+${VYZ_BODY[S.vz.top.indexOf(me.i)]} za výzvu</p>` : ''}${emoHTML}${!up && o[0].i === me.i && S.dr !== 'off' && o.length > 1 ? '<p><b>Vymysli pravidlo na další kolo a řekni ho nahlas.</b></p>' : ''}<p class="soft">Přestávka na parketu. Tancuj, uvidí to všichni na televizi.</p></main>`;

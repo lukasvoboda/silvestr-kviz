@@ -24,10 +24,11 @@ const QS = CATS.flatMap((c, ci) => c.qs.map((q, i) => ({ t: 'abcd', ...q, c: ci,
 const SECS = { abcd: 15, tip: 15, soud: 15 };
 const VYZ_BODY = [500, 300, 200], VYZ_S = 30;
 const VYZVY = [
-  ['Socha', 'Zastavte se uprostřed pohybu a ani se nehněte.', 'Odměň tři nejlepší sochy.'],
-  ['Reportér', 'Komentujte jako sportovní přenos, co dělá člověk vedle vás.', 'Odměň tři nejlepší komentátory.'],
-  ['Tichý smích', 'Smějte se co nejvíc, ale bez jediného zvuku.', 'Odměň tři nejlepší výkony.'],
+  ['Socha', 'Zastavte se uprostřed pohybu a ani se nehněte.', 'Odměň tři nejlepší sochy.', 'Kdo se pohne nebo zasměje, sedá si.'],
+  ['Reportér', 'Komentujte jako sportovní přenos, co dělá člověk vedle vás.', 'Odměň tři nejlepší komentátory.', 'Mluví všichni naráz, čím víc nadšení, tím líp.'],
+  ['Tichý smích', 'Smějte se co nejvíc, ale bez jediného zvuku.', 'Odměň tři nejlepší výkony.', 'Kdo vydá zvuk, končí.'],
 ];
+const VYZ_PO = ['Reportér']; // ukázce stačí jedna výzva
 RIDDLES.x = { beat: .32, sec: 3, notes: [[72, 1], [76, 1], [79, 2], [72, 1], [76, 1], [79, 2], [76, 1], [76, 1], [74, 1], [76, 1], [77, 1], [74, 2], [76, 1], [76, 1], [74, 1], [76, 1], [77, 1], [74, 2], [76, 1], [74, 1], [72, 3]] };
 
 const fotka = ids => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 400 300"><rect width="400" height="300" fill="#2fa09a"/><circle cx="330" cy="60" r="90" fill="#ffcf56"/><circle cx="60" cy="250" r="110" fill="#d8434f"/>${ids.map((id, i) => `<svg x="${ids.length > 1 ? 10 + i * 170 : 60}" y="${ids.length > 1 ? 90 : 20}" width="${ids.length > 1 ? 210 : 280}" height="${ids.length > 1 ? 210 : 280}" viewBox="0 0 100 100">${face(id, true)}</svg>`).join('')}</svg>`);

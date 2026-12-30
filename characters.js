@@ -27,9 +27,9 @@ const CHARS = [
 ];
 const CHAR = Object.fromEntries(CHARS.map(c => [c.id, c]));
 
-function face(id) {
+function face(id, bare) {
   const c = CHAR[id] || CHARS[0];
-  const o = [`<rect width="100" height="100" fill="${c.bg}"/><circle cx="50" cy="46" r="38" fill="#fff" opacity=".14"/>`];
+  const o = bare ? [] : [`<rect width="100" height="100" fill="${c.bg}"/><circle cx="50" cy="46" r="38" fill="#fff" opacity=".14"/>`];
   const p = (d, f, x = '') => o.push(`<path d="${d}" fill="${f}" ${x}/>`);
   const ci = (x, y, r, f, e = '') => o.push(`<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" ${e}/>`);
   const el = (x, y, a, b, f, e = '') => o.push(`<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="${f}" ${e}/>`);
@@ -102,5 +102,14 @@ function face(id) {
     if (P === 'martini') { p('M66 68h24L78 82z', '#e4f3f0', 'opacity=".9"'); ln('M78 82v14M71 97h14', '#e4f3f0', 2); ci(77, 71, 3, '#7e9b34'); }
     if (P === 'laptop') { p('M28 82h44v18H28z', '#c6cad0'); ci(50, 92, 3, '#fff'); }
   }
-  return `<svg viewBox="0 0 100 100" aria-hidden="true">${o.join('')}</svg>`;
+  return bare ? o.join('') : `<svg viewBox="0 0 100 100" aria-hidden="true">${o.join('')}</svg>`;
+}
+
+// celý panáček s rukama a nohama do lobby
+function figure(id) {
+  const c = CHAR[id] || CHARS[0], fur = c.animal === 'monkey' ? '#8a6a4f' : c.animal === 'raccoon' ? '#8d8a88' : null;
+  const top = fur || c.tc, leg = fur || (['#ffffff', '#f4efe2', '#ece7dc'].includes(c.tc) ? '#3d4a63' : '#241d26'), shoe = fur ? '#2f2b2c' : c.top === 'tee' ? '#fff' : '#0e0c10', hand = fur || c.skin;
+  const arm = (x, k) => `<g class="arm ${k}"><path d="M${x} 104v22" stroke="${top}" stroke-width="13" stroke-linecap="round"/><circle cx="${x}" cy="134" r="6.500" fill="${hand}"/></g>`;
+  const lg = (x, k) => `<g class="leg ${k}"><path d="M${x} 134v22" stroke="${leg}" stroke-width="15" stroke-linecap="round"/><path d="M${x - 9} 168q0-9 10-9t11 9z" fill="${shoe}"/></g>`;
+  return `<svg viewBox="0 0 100 170" aria-hidden="true">${lg(38, 'l')}${lg(62, 'r')}${arm(17, 'l')}${arm(83, 'r')}<path d="M12 99h76l-9 32q-2 9-11 9H32q-9 0-11-9z" fill="${top}"/><svg width="100" height="100" viewBox="0 0 100 100">${face(id, true)}</svg></svg>`;
 }

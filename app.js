@@ -38,6 +38,44 @@ function home(msg) {
   if (can) $('#old').onclick = () => { Music.start(); host(old); };
 }
 
+/* ---------- lobby: večírek před výtahem ---------- */
+const SAY = ['Kde je bar?', 'Já to vyhraju.', 'Kdo nese chlebíčky?', 'Už je půlnoc?', 'Kdo pustil tuhle hudbu?', 'Jsem tu kvůli salátu.', 'Šetřím se na půlnoc.', 'Nikomu neříkej moje skóre.', 'Tady to žije!', 'Kdo se mnou na panáka?', 'Podvádět se bude?', 'Tohle je můj song!'];
+const EMO = [['dance', 'Tancovat'], ['jump', 'Skočit'], ['spin', 'Otočka'], ['say', 'Hláška']];
+const stageHTML = `<div class="crew" id="stage"><div class="flags">${'<i></i>'.repeat(14)}</div><div class="ball"></div><i class="beam a"></i><i class="beam b"></i><i class="beam c"></i>
+  <div class="gate"><span class="sign" id="aboard"></span><div class="cab"><i></i><i></i></div></div><div class="floor"></div></div>`;
+function stageSync(ps, silent) {
+  const st = $('#stage'), n = ps.length; st.ps = ps;
+  const cols = n <= 5 ? 5 : n <= 12 ? 6 : 8, rows = Math.max(1, Math.ceil(n / cols));
+  st.querySelectorAll('.fig').forEach(f => ps.some(p => p.i === f.dataset.i) || f.remove());
+  st.style.setProperty('--w', `min(${88 / cols}cqw, ${[0, 33, 25, 17][rows]}cqh)`);
+  $('#aboard').textContent = n ? `Na palubě ${n}` : 'Čeká se na hosty';
+  ps.forEach((p, i) => {
+    let f = st.querySelector(`[data-i="${p.i}"]`); const fresh = !f;
+    if (fresh) {
+      f = document.createElement('button'); f.className = 'fig'; f.born = Date.now(); f.dataset.i = p.i; f.title = 'Vyhodit z výtahu';
+      f.innerHTML = `<b>${esc(p.n)}</b><span class="mv d${i % 4}">${figure(p.c)}</span>`; st.append(f);
+      if (!silent) { f.classList.add('in'); st.querySelector('.cab').classList.add('open'); clearTimeout(st.t); st.t = setTimeout(() => st.querySelector('.cab').classList.remove('open'), 1500); f.getBoundingClientRect(); }
+    }
+    const r = Math.floor(i / cols), m = Math.min(cols, n - r * cols), k = i % cols;
+    // střídavě od středu do stran, zadní řady výš a za přední
+    const x = 50 + ((k % 2 ? 1 : -1) * Math.ceil(k / 2) + (m % 2 ? 0 : -.5) * 1) * (92 / cols), pos = `${x}%`, bt = `${3 + r * [0, 0, 27, 19][rows]}%`;
+    const go = () => { if (f.style.left !== pos || f.style.bottom !== bt) { f.classList.add('walk'); clearTimeout(f.t); f.t = setTimeout(() => f.classList.remove('walk'), 1100); } f.style.left = pos; f.style.bottom = bt; f.style.zIndex = 9 - r; f.classList.remove('in'); };
+    if (fresh && !silent) { setTimeout(() => $('#stage') === st && stageSync(st.ps), 450); setTimeout(() => bubble(p.i), 1700); } else if (!f.classList.contains('in') || Date.now() - f.born > 400) go();
+  });
+}
+function bubble(i, txt) {
+  const f = $(`#stage [data-i="${i}"]`); if (!f) return;
+  if (!f.style.left) return;
+  const st = $('#stage'), old = st.querySelectorAll('q'); old.forEach(q => (q.dataset.q === i || old.length > 2 && q === old[0]) && q.remove());
+  const q = document.createElement('q'), x = parseFloat(f.style.left); q.dataset.q = i; q.textContent = txt || SAY[Math.floor(Math.random() * SAY.length)];
+  q.style.left = `clamp(115px, ${x}%, calc(100% - 115px))`; q.style.bottom = `${st.clientHeight * parseFloat(f.style.bottom) / 100 + f.offsetHeight + 6}px`; st.append(q); setTimeout(() => q.remove(), 2800);
+}
+function emote(i, e) {
+  const f = $(`#stage [data-i="${i}"]`); if (!f || !EMO[e]) return;
+  if (EMO[e][0] === 'say') return bubble(i);
+  const m = f.querySelector('.mv'); m.classList.remove('dance', 'jump', 'spin'); m.getBoundingClientRect(); m.classList.add(EMO[e][0]); clearTimeout(m.t); m.t = setTimeout(() => m.classList.remove(EMO[e][0]), 2400);
+}
+
 /* ---------- moderátor: jediný, kdo počítá body ---------- */
 function host(saved) {
   document.body.className = 'wide'; awake();
@@ -71,6 +109,7 @@ function host(saved) {
       return;
     }
     seen[p.i] = Date.now();
+    if (m.t === 'emo' && G.phase === 'lobby') return emote(p.i, m.e);
     if (m.t === 'ans' && G.phase === 'q' && m.q === G.qi && !G.ans[p.i] && Date.now() < end + 1500) {
       const q = Q(), v = m.v;
       if (q.t === 'abcd' ? !(Number.isInteger(v) && v >= 0 && v < 4) : q.t === 'tip' ? !(typeof v === 'number' && v >= q.min && v <= q.max) : !G.players.some(x => x.i === v)) return;
@@ -120,6 +159,7 @@ function host(saved) {
   function count() { const e = $('#cnt'); if (e) e.textContent = `Odpovědělo ${Object.keys(G.ans).length} z ${G.players.length}`; }
 
   function draw() {
+    if (G.phase === 'lobby' && $('#stage')) { stageSync(G.players); $('#next').disabled = !G.players.length; return; }
     if (playing) { const b = $('#next'); if (G.phase === 'end') { playing = false; $('iframe')?.remove(); } else { b.textContent = nextTxt(); return; } }
     const url = location.origin + location.pathname + location.search + '#' + G.room, q = Q();
     const head = `<header>${floors(G.phase === 'lobby' ? -1 : G.phase === 'end' ? CATS.length : q.c)}<div class="tools">${G.phase !== 'lobby' ? `<span>Kód <b class="pts">${G.room}</b></span>` : ''}<button class="ghost" id="mus">${Music.on ? 'Ztlumit hudbu' : 'Pustit hudbu'}</button></div></header>`;
@@ -127,11 +167,8 @@ function host(saved) {
     if (G.phase === 'lobby') {
       const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
       b = `<main><div class="lobby"><div class="qr">${qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true })}<strong>${G.room}</strong><small>Naskenuj telefonem, nebo otevři ${esc((location.host + location.pathname).replace(/index\.html$/, ''))} a zadej kód</small></div>
-      <div><h2 style="font-size:clamp(30px,5vw,58px)">${G.players.length ? `Ve výtahu ${pl(G.players.length, 'je', 'jsou', 'je')} ${G.players.length} ${pl(G.players.length, 'člověk', 'lidi', 'lidí')}` : 'Výtah čeká na první cestující'}</h2>
-      <div class="crew">${G.players.map(p => `<button data-i="${p.i}" title="Vyhodit z výtahu">${av(p.c)}${esc(p.n)}<small>${esc(chName(p.c))}</small></button>`).join('')}</div>
-      <label class="ck"><input type="checkbox" id="auto" ${G.auto ? 'checked' : ''}> Po odpovědích pokračovat automaticky</label>
-      <p class="soft" style="font-size:15px">Tahle obrazovka patří na televizi. ${G.players.length ? 'Kliknutím na hráče ho vyhodíš.' : 'Když televizi nemáš, můžeš hrát i na tomhle zařízení.'}</p></div></div></main>`;
-      extra = `<button class="ghost" id="play">Hrát i tady</button>`;
+      ${stageHTML}</div></main>`;
+      extra = `<button class="ghost" id="play">Hrát i tady</button><label class="ck"><input type="checkbox" id="auto" ${G.auto ? 'checked' : ''}> Pokračovat automaticky</label>`;
     } else if (G.phase === 'cat') b = `<main class="cat"><div class="num">${q.c + 1}</div><h2>${esc(CATS[q.c].name)}</h2><p>${esc(CATS[q.c].sub)}</p></main>`;
     else if (G.phase === 'q' || G.phase === 'rev') {
       const R = G.phase === 'rev' && G.res; let mid = '';
@@ -146,7 +183,7 @@ function host(saved) {
     $('#mus').onclick = e => { Music.start(); e.target.textContent = Music.toggle() ? 'Ztlumit hudbu' : 'Pustit hudbu'; };
     if ($('#next')) $('#next').onclick = nextStep;
     if ($('#auto')) $('#auto').onchange = e => { G.auto = e.target.checked; save(); };
-    app.querySelectorAll('.crew button').forEach(x => x.onclick = () => { gone.push(x.dataset.i); G.players = G.players.filter(p => p.i !== x.dataset.i); save(); draw(); cast(); });
+    if ($('#stage')) { stageSync(G.players, true); $('#stage').onclick = e => { const x = e.target.closest('.fig'); if (!x) return; gone.push(x.dataset.i); G.players = G.players.filter(p => p.i !== x.dataset.i); save(); draw(); cast(); }; }
     if ($('#play')) $('#play').onclick = () => {
       playing = true;
       app.innerHTML = `<footer class="dock"><span>Kód <b class="pts">${G.room}</b></span><button class="btn" id="next">${nextTxt()}</button><button class="ghost" id="back">Zpět</button></footer>`;
@@ -168,6 +205,7 @@ function host(saved) {
     } else if (autoAt && now > autoAt) nextStep();
   }, 100);
   setInterval(cast, 2000);
+  setInterval(() => { if (G.phase === 'lobby' && $('#stage') && G.players.length) bubble(G.players[Math.floor(Math.random() * G.players.length)].i); }, 5000);
   addEventListener('beforeunload', e => { if (G.phase !== 'lobby' && G.phase !== 'end') e.preventDefault(); });
   draw();
 }
@@ -184,7 +222,7 @@ function player(room) {
   document.body.className = 'phone';
   const K = 'sk-p-' + room;
   const me = store.get(K) || { i: rnd(6), k: rnd(12), n: store.get('sk-nick') || '', c: null, joined: false, g: '' };
-  let S = null, key = '', mine = {}, deadline = 0, lastSeen = 0, sending = false, note = '';
+  let S = null, key = '', mine = {}, deadline = 0, lastSeen = 0, sending = false, note = '', lastEmo = 0;
   const put = d => Net.send('p', { i: me.i, k: me.k, ...d });
   const mySelf = () => S?.ps.find(p => p.i === me.i);
   const answer = v => { mine[S.qi] = v; if (navigator.vibrate) navigator.vibrate(30); put({ t: 'ans', q: S.qi, v }); render(true); };
@@ -214,7 +252,8 @@ function player(room) {
 
   function render(force) {
     const p = mySelf();
-    const k = !S ? 'wait' : !p ? 'join' + S.ps.map(x => x.c) + sending + note : S.ph + S.qi + (S.ph === 'lobby' ? S.ps.length : '') + (S.ph === 'q' ? S.got.includes(me.i) : '');
+    const k = !S ? 'wait' : !p ? 'join' + S.ps.map(x => x.c) + sending + note : S.ph + S.qi + '' + (S.ph === 'q' ? S.got.includes(me.i) : '');
+    if (p && S.ph === 'lobby' && k === key) { const e = $('.wait .soft'); if (e) e.textContent = `Mačkej, uvidí to všichni na televizi. Ve výtahu ${pl(S.ps.length, 'je', 'jsou', 'je')} ${S.ps.length}.`; }
     if (k === key && !force) return;
     const sameQ = S && p && S.ph === 'q' && $('#tipv'); key = k;
     if (!S) { app.innerHTML = `<main class="home"><div class="sign">${esc(room)} ▲</div><h2 style="font-size:36px">Přivolávám výtah</h2><p id="why" class="soft">Spojuji se s televizí.</p><button class="ghost" id="hm">Zadat jiný kód</button></main>`; $('#hm').onclick = () => { location.hash = ''; }; return; }
@@ -222,7 +261,7 @@ function player(room) {
     const q = QS[S.qi], done = mine[S.qi];
     const head = `<header><div class="me">${av(p.c)}<span>${esc(p.n)}</span></div><span class="pts">${p.s} b.</span></header>`;
     let b;
-    if (S.ph === 'lobby') b = `<main class="res"><span class="av" style="width:min(230px,58vw);border-width:6px">${face(p.c)}</span><h2>${esc(p.n)}</h2><p>Jedeš jako ${esc(chName(p.c))}: ${esc(CHAR[p.c].d)}.</p><p class="soft">Ve výtahu ${pl(S.ps.length, 'je', 'jsou', 'je')} ${S.ps.length}. Čekáme, až se rozjede.</p></main>`;
+    if (S.ph === 'lobby') b = `<main class="res wait"><div class="solo"><span class="mv d0">${figure(p.c)}</span></div><h2>${esc(p.n)}</h2><p>Jedeš jako ${esc(chName(p.c))}: ${esc(CHAR[p.c].d)}.</p><div class="emo">${EMO.map((e, i) => `<button class="ghost" data-e="${i}">${e[1]}</button>`).join('')}</div><p class="soft">Mačkej, uvidí to všichni na televizi. Ve výtahu ${pl(S.ps.length, 'je', 'jsou', 'je')} ${S.ps.length}.</p></main>`;
     else if (S.ph === 'cat') b = `<main class="cat"><div class="num">${q.c + 1}</div><h2>${esc(CATS[q.c].name)}</h2><p>${esc(CATS[q.c].sub)}</p></main>`;
     else if (S.ph === 'q') {
       if (sameQ && done === undefined) return;
@@ -240,6 +279,10 @@ function player(room) {
     else { const rank = sorted(S.ps).findIndex(x => x.s === p.s) + 1; b = `<main class="res"><span class="av" style="width:150px;border-width:5px">${face(p.c)}</span><h2>${rank === 1 ? 'Vyhráváš celý rok 2026!' : `Konec na ${rank}. místě`}</h2>${boardHTML(S.ps, me.i)}<p>Šťastný nový rok 2027!</p></main>`; }
     app.innerHTML = head + b; if (!force) scrollTo(0, 0);
     if (S.ph === 'end') confetti();
+    app.querySelectorAll('[data-e]').forEach(x => x.onclick = () => {
+      if (Date.now() - lastEmo < 700) return; lastEmo = Date.now(); const e = +x.dataset.e, m = $('.solo .mv'); put({ t: 'emo', e });
+      m.className = 'mv d0'; m.getBoundingClientRect(); m.classList.add(e === 3 ? 'jump' : EMO[e][0]); setTimeout(() => { m.className = 'mv d0'; }, 2400);
+    });
     app.querySelectorAll('.ans button,.vote button').forEach(x => x.onclick = () => answer(q.t === 'abcd' ? +x.dataset.v : x.dataset.v));
     const r = $('#tip');
     if (r) {

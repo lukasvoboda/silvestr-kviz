@@ -7,7 +7,7 @@ const rnd = n => { const A = 'ABCDEFGHJKLMNPRSTUVXYZ', b = crypto.getRandomValue
 const nf = v => Number(v).toLocaleString('cs-CZ', { maximumFractionDigits: 2 });
 const av = id => `<span class="av">${face(id)}</span>`;
 const chName = id => (CHAR[id] || { n: '' }).n;
-const L = 'ABCD', MAX = CHARS.length;
+const FC = QS.find(q => q.foto)?.c, L = 'ABCD', MAX = CHARS.length;
 const CODE = /^[A-Z]{4}$/; // každá hra má vlastní kód, takže se hry nikdy nepomíchají
 const floors = ci => `<div class="floors" aria-label="Patro ${ci + 1} z ${CATS.length}">${CATS.map((_, i) => `<b class="${i === ci ? 'on' : i < ci ? 'done' : ''}">${i + 1}</b>`).join('')}</div>`;
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -82,11 +82,46 @@ function emote(i, e) {
   move(f.querySelector('.mv'), EMO[e][0]);
 }
 
+/* ---------- fotky party: zůstávají jen v tomhle prohlížeči ---------- */
+let Fotky = store.get('sk-fotky') || [];
+const MAXF = QS.filter(q => q.foto).length;
+function saveFotky() { try { localStorage.setItem('sk-fotky', JSON.stringify(Fotky)); return true; } catch { return false; } }
+async function shrink(file) {
+  const u = URL.createObjectURL(file);
+  try {
+    const im = new Image(); im.src = u; await im.decode();
+    const k = Math.min(1, 900 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+    c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', .8);
+  } finally { URL.revokeObjectURL(u); }
+}
+function fotkyPanel(done) {
+  const o = document.createElement('div'); o.className = 'pause'; document.body.append(o); let msg = '';
+  const paint = () => {
+    o.innerHTML = `<div class="fp" role="dialog" aria-modal="true" aria-label="Fotky party"><h2>Fotky party</h2><p>Ke každé fotce napiš, kdo na ní je. Fotky zůstanou jen v tomhle prohlížeči a na web se nenahrají.</p>
+      <div class="fl">${Fotky.map((f, i) => `<div><img src="${f.d}" alt=""><input type="text" data-n="${i}" maxlength="24" placeholder="Kdo je na fotce?" aria-label="Kdo je na fotce ${i + 1}" value="${esc(f.n)}"><button class="ghost" data-x="${i}">Smazat</button></div>`).join('')}</div>
+      ${msg ? `<p class="soft">${esc(msg)}</p>` : ''}${Fotky.length < MAXF ? `<label class="btn">Vybrat fotky<input type="file" id="ff" accept="image/*" multiple hidden></label>` : ''}<button class="ghost" id="fd">Hotovo</button></div>`;
+    o.querySelectorAll('[data-n]').forEach(e => e.oninput = () => { Fotky[e.dataset.n].n = e.value; saveFotky(); });
+    o.querySelectorAll('[data-x]').forEach(e => e.onclick = () => { Fotky.splice(+e.dataset.x, 1); msg = ''; saveFotky(); paint(); });
+    if ($('#ff')) $('#ff').onchange = async e => {
+      const fs = [...e.target.files], free = MAXF - Fotky.length; let bad = 0; msg = 'Připravuji fotky.'; paint();
+      for (const f of fs.slice(0, free)) try { Fotky.push({ d: await shrink(f), n: '' }); } catch { bad++; }
+      msg = [bad ? `${bad}× se fotku nepovedlo otevřít. Ulož ji jako JPG a zkus to znovu.` : '', fs.length > free ? `Vejde se nejvýš ${MAXF} fotek.` : '', saveFotky() ? '' : 'Prohlížeč si fotky neuloží, po obnovení stránky je vyber znovu.'].filter(Boolean).join(' '); paint();
+    };
+    $('#fd').onclick = () => {
+      if (Fotky.some(f => !f.n.trim())) { msg = 'U některé fotky chybí jméno. Doplň ho, nebo fotku smaž.'; return paint(); }
+      o.remove(); done();
+    };
+  };
+  paint();
+}
+const mix = a => a.map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+
 /* ---------- moderátor: jediný, kdo počítá body ---------- */
 function host(saved) {
   document.body.className = 'wide'; awake();
   const G = saved || { id: rnd(8), room: rnd(4), phase: 'lobby', qi: 0, players: [], ans: {}, res: null, auto: true };
-  let paused = 0, end = 0, playing = false, busy = false, autoAt = 0, lastTick = 0, seen = {}, gone = G.gone || (G.gone = []);
+  let played = 0, paused = 0, end = 0, playing = false, busy = false, autoAt = 0, lastTick = 0, seen = {}, gone = G.gone || (G.gone = []);
   if (saved && G.phase === 'q') end = Date.now() + SECS[QS[G.qi].t] * 1000; // po obnovení stránky otázka běží znovu
   // moderátor smí být jen jeden: h = tahle obrazovka, b = kdy převzala hru; novější vyhrává
   const me = rnd(8); let born = Date.now(), off = false, since = Date.now();
@@ -95,11 +130,26 @@ function host(saved) {
     if (Date.now() - since < 4000) { if (m.b >= born) born = m.b + 1; return; }
     if (m.b > born) { off = true; G.phase = 'end'; $('iframe')?.remove(); if (Music.on) Music.toggle(); app.innerHTML = '<main class="home"><h2 style="font-size:clamp(30px,5vw,52px)">Hru převzala jiná obrazovka</h2><p>Tuhle můžeš zavřít, nebo na ní nastoupit jako hráč.</p><button class="btn" id="jo">Nastoupit do hry</button></main>'; $('#jo').onclick = () => { location.hash = G.room; }; }
   };
-  G.drink = G.drink || 'pit'; if (G.phase === 'pen' && G.pen) G.pen.r = 1;
-  const Q = () => QS[G.qi], party = () => (G.phase === 'lobby' || G.phase === 'board') && !!$('#stage');
+  G.drink = G.drink || 'pit'; if (G.phase === 'pen' && G.pen) G.pen.r = 1; if (G.phase === 'vyz' && G.vz?.st === 1) G.vz.st = 0;
+  // fotkové otázky se skládají z vybraných fotek; prázdná místa se přeskočí
+  const has = i => !QS[i].foto || !!G.fo?.[QS[i].foto - 1];
+  const Q = () => {
+    const q = QS[G.qi]; if (!QS.some(x => x.c === q.c && x.foto)) return q;
+    const run = QS.map((x, i) => i).filter(i => QS[i].c === q.c && has(i)), f = q.foto && G.fo?.[q.foto - 1];
+    return { ...q, no: run.indexOf(G.qi) + 1, of: run.length, ...(f ? { a: f.a, ok: f.ok, why: `Na fotce: ${f.a[f.ok]}. Bylo to poznat, nebo to chtělo ještě jeden panák?` } : {}) };
+  };
+  const setFotky = () => {
+    const F = Fotky.map((f, ix) => ({ ix, n: f.n.trim() })).filter(f => f.n), low = x => x.toLowerCase();
+    G.fo = mix(F).slice(0, MAXF).map(({ ix, n }) => {
+      const no = [], add = l => { for (const x of l) if (no.length < 3 && low(x) !== low(n) && !no.some(y => low(y) === low(x))) no.push(x); };
+      add(mix(F.map(f => f.n))); add(mix(G.players.map(p => p.n))); add(['Soused odvedle', 'Nikdo z nás', 'Kolega z práce']);
+      const a = mix([n, ...no]); return { ix, a, ok: a.indexOf(n) };
+    });
+  };
+  const party = () => (G.phase === 'lobby' || G.phase === 'board') && !!$('#stage');
   const save = () => { G.at = Date.now(); store.set('sk-host', G); };
   const online = p => Date.now() - (seen[p.i] || 0) < 14000;
-  const pub = () => ({ h: me, b: born, g: G.id, v: Date.now(), ph: G.phase, qi: G.qi, pz: paused ? 1 : 0, left: Math.max(0, end - (paused || Date.now())), got: Object.keys(G.ans), res: G.res, gone, dr: G.drink, pen: G.phase === 'pen' ? G.pen : null, ps: G.players.map(({ i, n, c, s, sh }) => ({ i, n, c, s, sh: sh ? 1 : 0 })) });
+  const pub = () => ({ h: me, b: born, g: G.id, v: Date.now(), ph: G.phase, qi: G.qi, pz: paused ? 1 : 0, left: Math.max(0, end - (paused || Date.now())), got: Object.keys(G.ans), qx: (({ a, ok, no, of, why, foto }) => QS[G.qi].c === FC ? { a, ok, no, of, why, foto } : null)(Q()), res: G.res, gone, dr: G.drink, vz: G.phase === 'vyz' || G.phase === 'board' ? G.vz : null, pen: G.phase === 'pen' ? G.pen : null, ps: G.players.map(({ i, n, c, s, sh }) => ({ i, n, c, s, sh: sh ? 1 : 0 })) });
   const cast = () => { if (!off) Net.send('s', pub()); };
 
   Net.join(G.room, 'p', m => {
@@ -201,24 +251,39 @@ function host(saved) {
   }
   function onward() {
     if (G.phase === 'pen') G.last = G.pen.k === 'vsichni' ? [] : G.pen.who;
-    if (Q().last) return go(G.qi === QS.length - 1 ? 'end' : 'board');
-    G.qi++; go('q');
+    if (Q().last) {
+      if (G.qi === QS.length - 1) return go('end');
+      G.vz = null; if (G.noVyz || !G.players.length) return go('board');
+      if (!G.vl?.length) { const all = VYZVY.map((_, i) => i), n = CATS.length - 1; G.vl = mix([...all.slice(0, 3), ...mix(all.slice(3)).slice(0, Math.max(0, n - 3))]); }
+      G.vz = { k: G.vl.shift(), st: 0, top: [] }; return go('vyz');
+    }
+    do G.qi++; while (!has(G.qi)); go('q');
+  }
+  // výzva: 0 zadání, 1 běží čas, 2 quiz master vybírá
+  function vyzva() {
+    const v = G.vz;
+    if (v.st === 0) { v.st = 1; end = Date.now() + VYZ_S * 1000; Music.ding(); }
+    else if (v.st === 1) { v.st = 2; end = 0; Music.ding(); }
+    else { v.top.forEach((i, k) => { const p = G.players.find(x => x.i === i); if (p) p.s += VYZ_BODY[k]; }); Music.ding(); return go('board'); }
+    save(); draw(); cast();
   }
   function go(ph) {
     G.phase = ph; end = 0;
     if (ph === 'q') { G.ans = {}; G.res = null; end = Date.now() + SECS[Q().t] * 1000; }
     autoAt = ph === 'cat' ? Date.now() + 6000 : G.auto && ph === 'rev' ? Date.now() + 11000 : G.auto && ph === 'pen' ? Date.now() + (G.pen.x || G.pen.give ? 24000 : 14000) : G.auto && ph === 'board' ? Date.now() + 30000 : 0;
-    save(); draw(); cast();
+    save(); draw(); cast(); played = 0;
+    if (ph === 'rev' && Q().snd) setTimeout(() => G.phase === 'rev' && Music.riddle(Q().snd, true), 900); else if (ph !== 'q') Music.hush(false);
     if (ph === 'end') Music.win();
   }
   function nextStep() {
     if (busy || paused || off) return; autoAt = 0;
     const ride = f => { busy = true; doors(() => { busy = false; f(); }); };
-    if (G.phase === 'lobby') return G.players.length && ride(() => { Music.ding(); go('cat'); });
+    if (G.phase === 'lobby') return G.players.length && ride(() => { setFotky(); Music.ding(); go('cat'); });
     if (G.phase === 'cat') return go('q');
     if (G.phase === 'q') return reveal();
     if (G.phase === 'rev') { const P = makePen(); return P ? pen(P) : onward(); }
     if (G.phase === 'pen') return onward();
+    if (G.phase === 'vyz') return vyzva();
     if (G.phase === 'board') return ride(() => { G.qi++; Music.ding(); go('cat'); });
   }
   function stop() {
@@ -231,13 +296,24 @@ function host(saved) {
     $('#p2').onclick = () => { save(); leave(1); };
     sure($('#p3'), () => { store.del('sk-host'); leave(2); });
   }
-  const nextTxt = () => ({ lobby: 'Rozjet výtah', cat: 'Na otázku', q: 'Ukončit odpovídání', rev: Q().last ? 'Žebříček' : 'Další otázka', pen: 'Jedeme dál', board: 'O patro výš' })[G.phase];
+  const nextTxt = () => ({ lobby: 'Rozjet výtah', cat: 'Na otázku', q: 'Ukončit odpovídání', rev: Q().last ? 'Žebříček' : 'Další otázka', pen: 'Jedeme dál', vyz: ['Spustit 30 vteřin', 'Ukončit čas', G.vz?.top.length ? 'Rozdat body' : 'Nikdo nic nedostane'][G.vz?.st || 0], board: 'O patro výš' })[G.phase];
   const find = i => G.players.find(p => p.i === i) || { n: '?', c: 'jimothy' };
   function count() { const e = $('#cnt'); if (e) e.textContent = `Odpovědělo ${Object.keys(G.ans).length} z ${G.players.length}`; }
 
+  function dock() {
+      app.innerHTML = `<footer class="dock"><span>Kód <b class="pts">${G.room}</b></span><button class="btn" id="next">${nextTxt()}</button><button class="ghost" id="stop">Zastavit</button><button class="ghost" id="back">Zpět</button></footer>`;
+      $('#stop').onclick = stop;
+      $('#next').onclick = nextStep;
+      $('#back').onclick = () => { playing = false; $('iframe')?.remove(); draw(); };
+  }
   function draw() {
     if (G.phase === 'lobby' && $('#stage')) { stageSync(G.players); $('#next').disabled = !G.players.length; return; }
-    if (playing) { const b = $('#next'); if (G.phase === 'end') { playing = false; $('iframe')?.remove(); } else { b.textContent = nextTxt(); return; } }
+    window.fotoNow = Q().foto ? Fotky[G.fo?.[Q().foto - 1]?.ix]?.d || '' : '';
+    if (playing) { const b = $('#next'); if (G.phase === 'end') { playing = false; $('iframe')?.remove(); } else {
+      // výzvu ovládá quiz master, proto se hráčské okno na chvíli schová
+      const f = $('iframe'), hid = G.phase === 'vyz'; if (f) f.style.display = hid ? 'none' : '';
+      if (!hid) { if (!$('.dock')) dock(); $('#next').textContent = nextTxt(); return; }
+    } }
     const url = location.origin + location.pathname + location.search + '#' + G.room, q = Q();
     const head = `<header>${floors(G.phase === 'lobby' ? -1 : G.phase === 'end' ? CATS.length : q.c)}<div class="tools">${G.phase !== 'lobby' ? `<span>Kód <b class="pts">${G.room}</b></span>` : ''}${G.phase !== 'end' ? '<button class="ghost" id="stop">Zastavit hru</button>' : ''}<button class="ghost" id="mus">${Music.on ? 'Ztlumit hudbu' : 'Pustit hudbu'}</button></div></header>`;
     let b = '', extra = '';
@@ -245,14 +321,14 @@ function host(saved) {
       const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
       b = `<main><div class="lobby"><div class="qr">${qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true })}<strong>${G.room}</strong><small>Naskenuj telefonem, nebo otevři ${esc((location.host + location.pathname).replace(/index\.html$/, ''))} a zadej kód</small></div>
       ${stageHTML}</div></main>`;
-      extra = `<button class="ghost" id="play">Hrát i tady</button><label class="ck"><input type="checkbox" id="auto" ${G.auto ? 'checked' : ''}> Pokračovat automaticky</label><button class="ghost" id="dr">Tresty: ${MODES[G.drink]}</button>`;
+      extra = `<button class="ghost" id="play">Hrát i tady</button><label class="ck"><input type="checkbox" id="auto" ${G.auto ? 'checked' : ''}> Pokračovat automaticky</label><button class="ghost" id="dr">Tresty: ${MODES[G.drink]}</button><button class="ghost" id="fo">Fotky party: ${Fotky.length}</button><button class="ghost" id="vy">Výzvy: ${G.noVyz ? 'vypnuté' : 'zapnuté'}</button>`;
     } else if (G.phase === 'cat') b = `<main class="cat"><div class="num">${q.c + 1}</div><h2>${esc(CATS[q.c].name)}</h2><p>${esc(CATS[q.c].sub)}</p></main>`;
     else if (G.phase === 'q' || G.phase === 'rev') {
       const R = G.phase === 'rev' && G.res; let mid = '';
       if (q.t === 'abcd') mid = `<div class="ans">${q.a.map((a, i) => `<div class="${R ? i === q.ok ? 'yes' : 'no' : ''}"><b>${L[i]}</b>${esc(a)}${R ? `<em>${R.d[i]}×</em>` : ''}</div>`).join('')}</div>`;
       else if (q.t === 'tip') mid = R ? `<div class="big">${nf(q.ans)} ${q.unit}</div><div class="near">${R.near.map(([i, v]) => `<div>${av(find(i).c)}${esc(find(i).n)}<small>${nf(v)} ${q.unit}</small></div>`).join('')}</div>` : `<div class="big">? ${q.unit}</div><p class="why">Nastav svůj tip na telefonu. Nejde o rychlost, jde o přesnost.</p>`;
       else mid = R ? `<div class="near guilty">${R.top.slice(0, 4).map(i => `<div>${av(find(i).c)}${esc(find(i).n)}</div>`).join('') || '<p>Nikdo nehlasoval. Zbabělci.</p>'}</div>${R.top.length ? `<h3 style="text-align:center;font-size:clamp(24px,4vw,42px)">${R.top.length > 1 ? 'Odsouzeni společně' : 'Vinen z vůle lidu'}, ${R.votes} ${pl(R.votes, 'hlas', 'hlasy', 'hlasů')}</h3>` : ''}` : `<div class="near">${G.players.map(p => `<div style="max-width:84px;font-size:15px"><span class="av" style="width:64px">${face(p.c)}</span>${esc(p.n)}</div>`).join('')}</div>`;
-      b = `<main class="q"><div class="meta"><span>${esc(CATS[q.c].name)}, ${q.no} z ${q.of}</span>${R ? '' : `<span id="cnt"></span><span id="sec"></span>`}</div>${R ? '' : '<div class="bar"><i></i></div>'}<h2>${esc(q.q)}</h2>${mid}${R ? `<p class="why">${esc(q.why)}${R.pij?.length ? ` <b>${R.pij.length > 1 ? 'Každý odsouzený' : esc(find(R.pij[0]).n)} k tomu pije ${sips(Math.min(5, R.votes))}.</b>` : ''}</p>` : ''}</main>`;
+      b = `<main class="q"><div class="meta"><span>${esc(CATS[q.c].name)}, ${q.no} z ${q.of}</span>${R ? '' : `<span id="cnt"></span><span id="sec"></span>`}</div>${R ? '' : '<div class="bar"><i></i></div>'}<h2>${esc(q.q)}</h2>${q.foto ? imgHTML(window.fotoNow, R) || '<p class="soft">Fotka v tomhle prohlížeči není. Tipujte naslepo.</p>' : ''}${q.snd && !R ? '<button class="ghost hraj" id="hraj">Přehrát znovu</button>' : ''}${mid}${R ? `<p class="why">${esc(q.why)}${R.pij?.length ? ` <b>${R.pij.length > 1 ? 'Každý odsouzený' : esc(find(R.pij[0]).n)} k tomu pije ${sips(Math.min(5, R.votes))}.</b>` : ''}</p>` : ''}</main>`;
     } else if (G.phase === 'pen') {
       const P = G.pen, who = P.who.map(find), g = P.give && find(P.give);
       if (!P.r) b = `<main class="pen"><div class="sign blik">Výtahová kontrola</div><div class="pf"><div class="spin">${figure(pick(G.players).c)}</div></div><h2>Kdo to schytá?</h2></main>`;
@@ -262,36 +338,47 @@ function host(saved) {
         const why = P.from ? `Štít! ${esc(find(P.from).n)} posílá trest dál.` : !g ? PEN[P.k][1] : who.length ? `Rozhodl o tom Šprt: ${esc(g.n)}.` : `${PEN[P.k][1]} Oběť vybírá na telefonu.`;
         b = `<main class="pen"><div class="sign">${PEN[P.k][0]}</div><div class="pf">${show.length > 6 ? `<div class="many">${show.map(p => av(p.c)).join('')}</div>` : show.map(p => `<div><span class="mv ${who.length ? P.mv || 'd0' : 'dance'}">${figure(p.c)}</span><b>${esc(p.n)}</b></div>`).join('')}</div><h2>${t}</h2><p>${why}</p></main>`;
       }
+    } else if (G.phase === 'vyz') {
+      const v = G.vz, [n, x, best] = VYZVY[v.k];
+      b = v.st < 2 ? `<main class="pen vyz"><div class="sign ${v.st ? 'blik' : ''}">Výzva</div><h2>${n}</h2><div class="zad">${x}</div>${v.st ? `<div class="big" id="vs">${VYZ_S}</div>` : '<p>Vstaňte od stolu. Quiz master pustí čas a pak vybere tři nejlepší.</p>'}</main>`
+        : `<main class="pen vyz"><div class="sign">${n}</div><h2>Kdo byl nejlepší?</h2><p>${best} Klikej v pořadí od prvního: ${VYZ_BODY.join(', ')} bodů.</p><div class="vote vybrat">${G.players.map(p => { const k = v.top.indexOf(p.i); return `<button data-b="${p.i}" class="${k >= 0 ? 'sel' : ''}">${av(p.c)}${esc(p.n)}${k >= 0 ? `<em>${k + 1}.</em>` : ''}</button>`; }).join('')}</div></main>`;
+      if (!v.st) extra = '<button class="ghost" id="skip">Přeskočit výzvu</button>';
     } else if (G.phase === 'board') b = `<main><div class="lobby"><div class="rank"><h2>Kdo vede</h2>${boardHTML(G.players, '-', G.drink === 'off' ? 10 : 8)}${G.drink !== 'off' && G.players.length > 1 ? `<p><b>${esc(sorted(G.players)[0].n)}</b> vymýšlí pravidlo na další kolo.</p>` : ''}<p id="nx"></p></div>${stageHTML.replace('id="stage"', `id="stage" data-mid="Mezipatro ${q.c + 1}"`)}</div></main>`;
     else { const s = sorted(G.players); b = `<main><h2 style="font-size:clamp(34px,6vw,70px);text-align:center;color:var(--brass)">Střecha! Vyhrává ${esc(s[0]?.n || 'nikdo')}</h2>${podium(G.players)}${s.length > 3 ? boardHTML(G.players) : ''}</main>`; extra = `<button class="btn" id="again">Nová hra se stejnou partou</button><button class="ghost" id="bye">Konec</button>`; }
     app.innerHTML = head + b + `<footer>${nextTxt() ? `<button class="btn" id="next" ${G.phase === 'lobby' && !G.players.length ? 'disabled' : ''}>${nextTxt()}</button>` : ''}${extra}</footer>`;
+    if ($('#hraj')) $('#hraj').onclick = () => Music.riddle(q.snd);
     count(); if (G.phase === 'end') confetti(); else scrollTo(0, 0);
     $('#mus').onclick = e => { Music.start(); e.target.textContent = Music.toggle() ? 'Ztlumit hudbu' : 'Pustit hudbu'; };
     if ($('#stop')) $('#stop').onclick = stop;
+    if ($('#skip')) $('#skip').onclick = () => { if (!paused) { G.vz = null; go('board'); } };
+    app.querySelectorAll('[data-b]').forEach(x => x.onclick = () => { const t = G.vz.top, i = x.dataset.b; if (t.includes(i)) G.vz.top = t.filter(y => y !== i); else if (t.length < 3) t.push(i); save(); draw(); cast(); });
     if ($('#next')) $('#next').onclick = nextStep;
     if ($('#auto')) $('#auto').onchange = e => { G.auto = e.target.checked; save(); };
+    if ($('#fo')) $('#fo').onclick = () => fotkyPanel(() => { if ($('#fo')) $('#fo').textContent = `Fotky party: ${Fotky.length}`; });
+    if ($('#vy')) $('#vy').onclick = e => { G.noVyz = !G.noVyz; e.target.textContent = `Výzvy: ${G.noVyz ? 'vypnuté' : 'zapnuté'}`; save(); };
     if ($('#dr')) $('#dr').onclick = e => { const k = Object.keys(MODES); G.drink = k[(k.indexOf(G.drink) + 1) % 3]; e.target.textContent = `Tresty: ${MODES[G.drink]}`; save(); cast(); };
     if ($('#stage') && G.phase === 'board') { const s = sorted(G.players); stageSync(s, true); setTimeout(() => party() && s[0] && emote(s[0].i, 0), 900); }
     else if ($('#stage')) { stageSync(G.players, true); $('#stage').onclick = e => { const x = e.target.closest('.fig'); if (!x) return; gone.push(x.dataset.i); G.players = G.players.filter(p => p.i !== x.dataset.i); save(); draw(); cast(); }; }
     if ($('#play')) $('#play').onclick = () => {
-      playing = true;
-      app.innerHTML = `<footer class="dock"><span>Kód <b class="pts">${G.room}</b></span><button class="btn" id="next">${nextTxt()}</button><button class="ghost" id="stop">Zastavit</button><button class="ghost" id="back">Zpět</button></footer>`;
-      $('#stop').onclick = stop;
+      playing = true; dock();
       const f = document.createElement('iframe'); f.name = 'hra-' + G.room; f.srcdoc = PAGE; f.title = 'Hra'; document.body.append(f);
-      $('#next').onclick = nextStep;
-      $('#back').onclick = () => { playing = false; f.remove(); draw(); };
     };
-    if ($('#again')) $('#again').onclick = () => { G.players.forEach(p => { p.s = 0; p.st = 0; p.sh = 1; }); G.pen = null; G.last = []; G.np = 2; G.pk = ''; G.qi = 0; G.ans = {}; G.res = null; go('lobby'); };
+    if ($('#again')) $('#again').onclick = () => { G.players.forEach(p => { p.s = 0; p.st = 0; p.sh = 1; }); G.pen = null; G.vz = null; G.vl = null; G.last = []; G.np = 2; G.pk = ''; G.qi = 0; G.ans = {}; G.res = null; go('lobby'); };
     if ($('#bye')) $('#bye').onclick = () => { store.del('sk-host'); location.hash = ''; location.reload(); };
   }
   setInterval(() => {
     if (off || paused) return;
     const now = Date.now();
     if (G.phase === 'q') {
+      const nth = Math.floor((SECS[Q().t] * 1000 - (end - now)) / 6500) + 1; if (Q().snd && nth > played && played < 3) { played = nth; Music.riddle(Q().snd); }
       paintTime(end - now, SECS[Q().t] * 1000);
       const s = Math.ceil((end - now) / 1000);
       if (s <= 5 && s > 0 && s !== lastTick) { lastTick = s; Music.tick(); }
       if (now > end + 500) reveal(); // půl sekundy navíc pro pomalejší internet
+    } else if (G.phase === 'vyz' && G.vz.st === 1) {
+      const l = Math.max(0, Math.ceil((end - now) / 1000)); if ($('#vs')) $('#vs').textContent = l;
+      if (l <= 5 && l > 0 && l !== lastTick) { lastTick = l; Music.tick(); }
+      if (now > end) vyzva();
     } else if (autoAt && now > autoAt) nextStep();
     if (G.phase === 'board' && $('#nx')) $('#nx').textContent = autoAt ? `Parket je váš ještě ${Math.max(0, Math.ceil((autoAt - now) / 1000))} s` : 'Parket je váš';
   }, 100);
@@ -301,7 +388,11 @@ function host(saved) {
   addEventListener('beforeunload', e => { if (G.phase !== 'lobby' && G.phase !== 'end' && !off) e.preventDefault(); });
   draw();
 }
+// rozostřená fotka se během otázky zaostřuje, zvuk se třikrát zopakuje
+const imgHTML = (src, done) => src ? `<div class="foto"><img src="${src}" alt="" ${done ? '' : 'class="mlha" style="filter:blur(60px)"'}></div>` : '';
+const tvFoto = () => { try { return parent !== self && parent.fotoNow || ''; } catch { return ''; } };
 function paintTime(left, total) {
+  const m = $('.mlha'); if (m) m.style.filter = `blur(${(m.clientWidth * .11 * Math.max(0, (left / total - .12) / .88) ** 1.25).toFixed(1)}px)`;
   const b = $('.bar'); if (!b) return;
   b.firstChild.style.transform = `scaleX(${Math.max(0, Math.min(1, left / total))})`; b.classList.toggle('hot', left < 5000);
   const s = $('#sec'); if (s) s.textContent = `${Math.max(0, Math.ceil(left / 1000))} s`;
@@ -343,19 +434,20 @@ function player(room) {
   setTimeout(() => { if (!S && $('#why')) $('#why').textContent = up0() ? `Hra ${room} teď neběží. Zkontroluj kód na televizi.` : 'Telefon se nemůže připojit. Zkus přepnout mezi Wi-Fi a mobilními daty.'; }, 9000);
   setInterval(() => {
     if (dead) { $('#link').hidden = true; return; }
+    if (S?.ph === 'vyz' && !S.pz && $('#vs')) $('#vs').textContent = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
     if (S?.ph === 'q' && !S.pz) paintTime(deadline - Date.now(), SECS[QS[S.qi].t] * 1000);
     const e = $('#link'); if (S && (up0() || self !== parent)) { const lost = Date.now() - lastSeen > 9000; e.hidden = !lost; if (lost) e.textContent = 'Čekám na obrazovku moderátora'; }
   }, 150);
 
   function render(force) {
     const p = mySelf();
-    const k = !S ? 'wait' : !p ? 'join' + S.ps.map(x => x.c) + sending + note : S.ph + S.qi + '' + (S.ph === 'q' ? S.got.includes(me.i) : S.ph === 'pen' ? JSON.stringify(S.pen) : '');
+    const k = !S ? 'wait' : !p ? 'join' + S.ps.map(x => x.c) + sending + note : S.ph + S.qi + '' + (S.ph === 'q' ? S.got.includes(me.i) : S.ph === 'pen' ? JSON.stringify(S.pen) : S.ph === 'vyz' ? S.vz?.st : '');
     if (p && S.ph === 'lobby' && k === key) { const e = $('.wait .soft'); if (e) e.textContent = `Mačkej, uvidí to všichni na televizi. Ve výtahu ${pl(S.ps.length, 'je', 'jsou', 'je')} ${S.ps.length}.`; }
     if (k === key && !force) return;
     const sameQ = S && p && S.ph === 'q' && $('#tipv'); key = k;
     if (!S) { app.innerHTML = `<main class="home"><div class="sign">${esc(room)} ▲</div><h2 style="font-size:36px">Přivolávám výtah</h2><p id="why" class="soft">Spojuji se s televizí.</p><button class="ghost" id="hm">Zadat jiný kód</button></main>`; $('#hm').onclick = () => { location.hash = ''; }; return; }
     if (!p) return joinForm();
-    const q = QS[S.qi], done = mine[S.qi];
+    const q = { ...QS[S.qi], ...(S.qx || {}) }, done = mine[S.qi];
     const head = `<header><div class="me">${av(p.c)}<span>${esc(p.n)}</span></div><span class="pts">${p.s} b.</span></header>`;
     let b;
     if (S.ph === 'lobby') b = `<main class="res wait"><div class="solo"><span class="mv d0">${figure(p.c)}</span></div><h2>${esc(p.n)}</h2><p>Jedeš jako ${esc(chName(p.c))}: ${esc(CHAR[p.c].d)}.</p>${emoHTML}<p class="soft">Mačkej, uvidí to všichni na televizi. Ve výtahu ${pl(S.ps.length, 'je', 'jsou', 'je')} ${S.ps.length}.</p></main>`;
@@ -366,16 +458,17 @@ function player(room) {
       if (q.t === 'abcd') mid = `<div class="ans">${q.a.map((a, i) => `<button data-v="${i}" class="${got ? i === done ? 'sel' : 'no' : ''}" ${got ? 'disabled' : ''}><b>${L[i]}</b>${esc(a)}</button>`).join('')}</div>`;
       else if (q.t === 'tip') { const v = got ? done : +(Math.round((q.min + q.max) / 2 / q.step) * q.step).toFixed(2); mid = `<div class="big"><span id="tipv">${nf(v)}</span> ${q.unit}</div>${got ? '' : `<div class="slide"><button id="mi" aria-label="Méně">−</button><input type="range" id="tip" aria-label="Tvůj tip" min="${q.min}" max="${q.max}" step="${q.step}" value="${v}"><button id="pl" aria-label="Více">+</button></div><button class="btn" id="ok">Potvrdit tip</button>`}`; }
       else mid = `<div class="vote">${S.ps.map(x => `<button data-v="${x.i}" class="${done === x.i ? 'sel' : ''}" ${got ? 'disabled' : ''}>${av(x.c)}${esc(x.n)}</button>`).join('')}</div>`;
-      b = `<main class="q"><div class="meta"><span>${q.no} z ${q.of}</span><span id="sec"></span></div><div class="bar"><i></i></div><h2>${esc(q.q)}</h2>${mid}${got ? `<p class="soft" style="text-align:center">${S.got.includes(me.i) ? 'Zapsáno. Čekáme na ostatní.' : 'Odesílám…'}</p>` : ''}</main>`;
+      b = `<main class="q"><div class="meta"><span>${q.no} z ${q.of}</span><span id="sec"></span></div><div class="bar"><i></i></div><h2>${esc(q.q)}</h2>${q.foto ? imgHTML(tvFoto()) || '<p class="soft" style="text-align:center">Fotka se zaostřuje na televizi.</p>' : ''}${q.snd ? '<p class="soft" style="text-align:center">Poslouchej televizi.</p>' : ''}${mid}${got ? `<p class="soft" style="text-align:center">${S.got.includes(me.i) ? 'Zapsáno. Čekáme na ostatní.' : 'Odesílám…'}</p>` : ''}</main>`;
     } else if (S.ph === 'rev' && S.res) {
       const g = S.res.g[me.i] || 0, rank = sorted(S.ps).findIndex(x => x.s === p.s) + 1, guilty = S.res.top?.includes(me.i);
       const t = guilty ? 'Vinen!' : done === undefined ? 'Zaspáno' : q.t === 'tip' ? g > 850 ? 'Přesná muška' : g > 400 ? 'Slušný odhad' : g ? 'Aspoň něco' : 'Úplně vedle' : g ? q.t === 'soud' ? 'S davem' : 'Správně!' : q.t === 'soud' ? 'V menšině' : 'Špatně';
       const right = q.t === 'abcd' ? `${L[q.ok]}: ${q.a[q.ok]}` : q.t === 'tip' ? `${nf(q.ans)} ${q.unit}` : S.res.top.map(i => S.ps.find(x => x.i === i)?.n).filter(Boolean).join(', ') || 'Nikdo';
       b = `<main class="res"><h2>${t}</h2><div class="gain">+${g}</div><p>${q.t === 'soud' ? 'Odsouzen' : 'Správně je'}: <b>${esc(right)}</b></p><p class="why">${esc(q.why)}</p>${S.res.pij?.includes(me.i) ? `<p class="hit">Piješ ${sips(Math.min(5, S.res.votes))}</p>` : ''}<p class="soft">Jsi na ${rank}. místě z ${S.ps.length}.</p></main>`;
     } else if (S.ph === 'pen' && S.pen) b = penHTML(p);
+    else if (S.ph === 'vyz' && S.vz) b = `<main class="res"><div class="sign">Výzva</div><h2>${VYZVY[S.vz.k][0]}</h2>${S.vz.st < 2 ? `<p class="hit">${VYZVY[S.vz.k][1]}</p>${S.vz.st ? '<div class="big" id="vs"></div>' : '<p class="soft">Připrav se. Čas pustí quiz master.</p>'}` : '<p>Quiz master vybírá tři nejlepší. Teď je ideální chvíle na úplatek.</p>'}</main>`;
     else if (S.ph === 'board') {
       const o = sorted(S.ps), rank = o.findIndex(x => x.s === p.s) + 1, up = o.filter(x => x.s > p.s).pop();
-      b = `<main class="res wait"><div class="solo"><span class="mv d0">${figure(p.c)}</span></div><h2>${rank}. místo z ${o.length}</h2><p>${up ? `Před tebou je ${esc(up.n)}, chybí ti ${up.s - p.s} b.` : 'Vedeš. Dej to všem pořádně sežrat.'}</p>${emoHTML}${!up && o[0].i === me.i && S.dr !== 'off' && o.length > 1 ? '<p><b>Vymysli pravidlo na další kolo a řekni ho nahlas.</b></p>' : ''}<p class="soft">Přestávka na parketu. Tancuj, uvidí to všichni na televizi.</p></main>`;
+      b = `<main class="res wait"><div class="solo"><span class="mv d0">${figure(p.c)}</span></div><h2>${rank}. místo z ${o.length}</h2><p>${up ? `Před tebou je ${esc(up.n)}, chybí ti ${up.s - p.s} b.` : 'Vedeš. Dej to všem pořádně sežrat.'}</p>${S.vz?.top.includes(me.i) ? `<p class="hit">+${VYZ_BODY[S.vz.top.indexOf(me.i)]} za výzvu</p>` : ''}${emoHTML}${!up && o[0].i === me.i && S.dr !== 'off' && o.length > 1 ? '<p><b>Vymysli pravidlo na další kolo a řekni ho nahlas.</b></p>' : ''}<p class="soft">Přestávka na parketu. Tancuj, uvidí to všichni na televizi.</p></main>`;
     }
     else if (S.ph !== 'end') b = '<main></main>';
     else { const rank = sorted(S.ps).findIndex(x => x.s === p.s) + 1; b = `<main class="res"><span class="av" style="width:150px;border-width:5px">${face(p.c)}</span><h2>${rank === 1 ? 'Vyhráváš celý rok 2026!' : `Konec na ${rank}. místě`}</h2>${boardHTML(S.ps, me.i)}<p>Šťastný nový rok 2027!</p></main>`; }

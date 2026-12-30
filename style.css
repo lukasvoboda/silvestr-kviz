@@ -215,3 +215,11 @@ body:has(.lobby) :is(header,main,footer){max-width:1800px}.lobby{width:100%}
 .pf .mv,.pf .mv *{animation-iteration-count:infinite!important}.many{display:flex;flex-wrap:wrap;justify-content:center;align-self:center;gap:10px;max-width:760px}.many .av{width:min(74px,9vh)}
 .blik{animation:blik .5s steps(2) infinite}@keyframes blik{50%{background:#b3261e;color:#fff}}
 .hit{font-size:26px!important;font-weight:700;line-height:1.25;color:var(--cream);background:#8a2440;border:2px solid var(--brass);border-radius:16px;padding:14px 18px}
+
+/* fotky, zvuky, výzvy */
+.foto{align-self:center;overflow:hidden;border-radius:18px;border:5px solid var(--brass);line-height:0;background:#000}.foto img{height:min(29vh,420px);max-width:100%;object-fit:cover}.phone .foto img{height:26vh}
+.mlha{transform:scale(1.08)}.hraj{align-self:center}
+.zad{font-size:clamp(24px,3.3vw,54px);font-weight:700;line-height:1.25;max-width:26ch;text-wrap:balance}.vyz .big{margin:0}
+.vybrat{width:100%;max-width:1100px;grid-template-columns:repeat(auto-fit,minmax(104px,128px));justify-content:center}.vybrat button{position:relative}.vybrat em{position:absolute;top:6px;right:8px;font:400 26px/1 var(--display);color:var(--brass);font-style:normal}
+
+.fp{max-width:760px!important;max-height:92vh;overflow:auto}.fl{display:grid;gap:10px;max-height:42vh;overflow:auto}.fl>div{display:flex;gap:12px;align-items:center}.fl img{width:74px;height:74px;object-fit:cover;border-radius:12px;flex:none}.fl input{flex:1;min-width:0}.fl button{width:auto}.fp label.btn{display:block;cursor:pointer}

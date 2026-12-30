@@ -2,7 +2,7 @@
 // Nic se na nich neukládá (retain: false), chodí tudy jen přezdívky, postavy, odpovědi a body.
 const Net = (() => {
   const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).get('broker');
-  const URLS = window.name === 'hra' && parent !== self ? [] : local ? local.split(',') : ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
+  const URLS = window.name.startsWith('hra-') && parent !== self ? [] : local ? local.split(',') : ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
   const cs = [];
   return {
     join(room, sub, onMsg, onLink, onHost) {

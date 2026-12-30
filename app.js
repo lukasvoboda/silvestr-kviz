@@ -136,7 +136,7 @@ function host(saved) {
   document.body.className = 'wide'; awake();
   const G = saved || { id: rnd(8), room: rnd(4), phase: 'lobby', qi: 0, players: [], ans: {}, res: null, auto: true };
   let played = 0, paused = 0, end = 0, playing = false, busy = false, autoAt = 0, lastTick = 0, seen = {}, gone = G.gone || (G.gone = []);
-  if (saved && G.phase === 'q') end = Date.now() + SECS[QS[G.qi].t] * 1000; // po obnovení stránky otázka běží znovu
+  if (saved && G.phase === 'q') end = Date.now() + (G.drink === 'pit' && G.lok?.includes(G.qi) ? LOK_S : SECS[QS[G.qi].t]) * 1000; // po obnovení stránky otázka běží znovu
   // moderátor smí být jen jeden: h = tahle obrazovka, b = kdy převzala hru; novější vyhrává
   const me = rnd(8); let born = Date.now(), off = false, since = Date.now();
   const rival = m => {
@@ -163,10 +163,17 @@ function host(saved) {
       const m = mix(a); return { ix, a: m, ok: m.indexOf(a[0]) };
     });
   };
+  // otázky o lok: krátké otázky s výběrem odpovědi, rovnoměrně po hře; kdo to splete nebo zaspí, pije
+  const setLoky = () => {
+    const a = QS.map((q, i) => i).filter(i => i > 1 && QS[i].t === 'abcd' && !QS[i].last && !QS[i].foto && !QS[i].snd && (QS[i].q + QS[i].a.join('')).length < 118), n = Math.min(a.length, UK ? 1 : LOK_OTAZEK), d = a.length / n;
+    G.lok = Array.from({ length: n }, (_, k) => a[Math.floor((k + Math.random()) * d)]);
+  };
+  const oLok = () => G.drink === 'pit' && !!G.lok?.includes(G.qi);
+  const sekund = () => oLok() ? LOK_S : SECS[QS[G.qi].t];
   const party = () => (G.phase === 'lobby' || G.phase === 'board') && !!$('#stage');
   const save = () => { G.at = Date.now(); store.set('sk-host', G); };
   const online = p => Date.now() - (seen[p.i] || 0) < 14000;
-  const pub = () => ({ h: me, b: born, g: G.id, v: Date.now(), ph: G.phase, qi: G.qi, pz: paused ? 1 : 0, left: Math.max(0, end - (paused || Date.now())), got: Object.keys(G.ans), qx: (({ a, ok, no, of, why, foto }) => QS[G.qi].c === FC ? { a, ok, no, of, why, foto } : null)(Q()), res: G.res, gone, dr: G.drink, vz: G.phase === 'vyz' || G.phase === 'board' ? G.vz : null, pen: G.phase === 'pen' ? G.pen : null, ps: G.players.map(({ i, n, c, s }) => ({ i, n, c, s })) });
+  const pub = () => ({ h: me, b: born, g: G.id, v: Date.now(), ph: G.phase, qi: G.qi, lk: oLok() ? 1 : 0, pz: paused ? 1 : 0, left: Math.max(0, end - (paused || Date.now())), got: Object.keys(G.ans), qx: (({ a, ok, no, of, why, foto }) => QS[G.qi].c === FC ? { a, ok, no, of, why, foto } : null)(Q()), res: G.res, gone, dr: G.drink, vz: G.phase === 'vyz' || G.phase === 'board' ? G.vz : null, pen: G.phase === 'pen' ? G.pen : null, ps: G.players.map(({ i, n, c, s }) => ({ i, n, c, s })) });
   const cast = () => { if (!off) Net.send('s', pub()); };
 
   const prijmi = m => {
@@ -193,7 +200,7 @@ function host(saved) {
     if (m.t === 'ans' && !paused && G.phase === 'q' && m.q === G.qi && !G.ans[p.i] && Date.now() < end + 1500) {
       const q = Q(), v = m.v;
       if (q.t === 'abcd' ? !(Number.isInteger(v) && v >= 0 && v < 4) : q.t === 'tip' ? !(typeof v === 'number' && v >= q.min && v <= q.max) : !G.players.some(x => x.i === v)) return;
-      G.ans[p.i] = { v, l: Math.max(0, end - Date.now()) / (SECS[q.t] * 1000) };
+      G.ans[p.i] = { v, l: Math.max(0, end - Date.now()) / (sekund() * 1000) };
       save(); cast(); count();
       if (G.players.every(x => G.ans[x.i] || !online(x))) setTimeout(() => G.phase === 'q' && m.q === G.qi && reveal(), 700);
     }
@@ -208,7 +215,7 @@ function host(saved) {
       if (off || paused) return;
       const my = G.players.filter(p => p.k === 'bot'), q = Q(), t = Date.now(); my.forEach(p => seen[p.i] = t);
       if (G.phase === 'q') {
-        const id = G.qi + ':' + Math.round((end - SECS[q.t] * 1000) / 1000);
+        const id = G.qi + ':' + Math.round((end - sekund() * 1000) / 1000);
         for (const p of my) {
           const k = p.i + id; vote[k] ??= t + 1500 + Math.random() * 6000;
           if (G.ans[p.i] || t < vote[k]) continue;
@@ -231,6 +238,7 @@ function host(saved) {
   function reveal() {
     const q = Q(), g = {}, r = { g }, A = Object.entries(G.ans);
     if (q.t === 'abcd') r.d = [0, 1, 2, 3].map(i => A.filter(([, a]) => a.v === i).length);
+    if (oLok()) { r.pij = G.players.filter(p => online(p) && G.ans[p.i]?.v !== q.ok).map(p => p.i); r.votes = 1; }
     if (q.t === 'soud') {
       const c = {}; A.forEach(([, a]) => c[a.v] = (c[a.v] || 0) + 1);
       const m = Math.max(0, ...Object.values(c));
@@ -268,12 +276,15 @@ function host(saved) {
       if (slow.length) add('snek', [pick(slow)].filter(dry));
       if (q.t === 'abcd') {
         const bad = A.filter(a => a.v !== q.ok), good = A.length - bad.length, by = v => bad.filter(a => a.v === v).map(a => a.i), wrong = [0, 1, 2, 3].map(by);
+        if (oLok()) { if (good === 1) add('sprt', [], A.find(a => a.v === q.ok).i); } // špatné odpovědi už se platí lokem
+        else {
         if (bad.length) add('zbrk', [bad.reduce((a, b) => b.l > a.l ? b : a).i].filter(dry));
         const herd = [...wrong].sort((a, b) => b.length - a.length)[0], solo = wrong.filter(x => x.length === 1 && dry(x[0]));
         if (herd.length > 1 && herd.length < ps.length) add('ovce', herd.filter(dry));
         if (solo.length && A.length > 2) add('samotar', pick(solo));
         if (good === 1) add('sprt', [], A.find(a => a.v === q.ok).i);
         if (ps.length > 2 && ps.length - good > ps.length / 2) add('vsichni', ps.map(p => p.i));
+        }
       }
       const fresh = opt.filter(o => o.k !== G.pk || o.k === 'snek'); if (!fresh.length) return null;
       ({ k, who, give } = Math.random() < .5 && fresh.find(o => o.k === 'snek') || pick(fresh)); // nejpomalejší má přednost
@@ -281,7 +292,10 @@ function host(saved) {
     if (k !== 'vedle') G.np = G.qi + 2 + Math.floor(Math.random() * 3); G.pk = k;
     const bez = G.drink === 'bez', P = { k, who, give, r: 0, n: k === 'sprt' && bez ? 1 : PEN[k][2] };
     if (!bez && k === 'patro') { const c = G.pan || (G.pan = {}), i = who[0]; if ((c[i] || 0) < PANAKU) { c[i] = (c[i] || 0) + 1; P.pan = 1; } } // panák za poslední místo
-    if (bez || (k !== 'vedle' && k !== 'patro' && who.length === 1 && Math.random() < .5)) {
+    // panák je za každé patro kromě posledního; úkoly se rozloží po hře tak, aby jejich podíl vyšel na UKOLU
+    const cil = Math.round((CATS.length - 1) * UKOLU / (1 - UKOLU)), chce = Math.min(cil, 1 + cil * 1.5 * G.qi / QS.length);
+    if (bez || (k !== 'vedle' && k !== 'patro' && who.length === 1 && (G.ukolu || 0) < chce)) {
+      G.ukolu = (G.ukolu || 0) + 1;
       if (who.length > 1) P.x = pick(GROUP);
       else {
         const all = TASKS.map((_, i) => i).filter(i => !(bez && TASKS[i].p)); let free = all.filter(i => !(G.used || []).includes(i));
@@ -316,7 +330,7 @@ function host(saved) {
   }
   function go(ph) {
     G.phase = ph; end = 0;
-    if (ph === 'q') { G.ans = {}; G.res = null; end = Date.now() + SECS[Q().t] * 1000; }
+    if (ph === 'q') { G.ans = {}; G.res = null; end = Date.now() + sekund() * 1000; }
     autoAt = ph === 'cat' ? Date.now() + 6000 : G.auto && ph === 'rev' ? Date.now() + 11000 : G.auto && ph === 'pen' ? Date.now() + (G.pen.give ? 15000 : G.pen.x || G.pen.pan ? 12000 : 6000) : G.auto && ph === 'board' ? Date.now() + 30000 : 0;
     save(); draw(); cast(); played = 0;
     if (ph === 'rev' && Q().snd) setTimeout(() => G.phase === 'rev' && Music.riddle(Q().snd, true), 900); else if (ph !== 'q') Music.hush(false);
@@ -326,7 +340,7 @@ function host(saved) {
     if (busy || paused || off) return; autoAt = 0;
     const ride = f => { busy = true; doors(() => { busy = false; f(); }); };
     if (G.phase === 'lobby' && UK?.p && !Fotky.length) return $('#fo').click(); // zkouška fotek bez fotek nemá co ukázat
-    if (G.phase === 'lobby') return G.players.length && ride(() => { setFotky(); Music.ding(); go('cat'); });
+    if (G.phase === 'lobby') return G.players.length && ride(() => { setFotky(); setLoky(); Music.ding(); go('cat'); });
     if (G.phase === 'cat') return go('q');
     if (G.phase === 'q') return reveal();
     if (G.phase === 'rev') { const P = makePen(); return P ? pen(P) : onward(); }
@@ -376,7 +390,7 @@ function host(saved) {
       if (q.t === 'abcd') mid = `<div class="ans">${q.a.map((a, i) => `<div class="${R ? i === q.ok ? 'yes' : 'no' : ''}"><b>${L[i]}</b>${esc(a)}${R ? `<em>${R.d[i]}×</em>` : ''}</div>`).join('')}</div>`;
       else if (q.t === 'tip') mid = R ? `<div class="big">${nf(q.ans)} ${q.unit}</div><div class="near">${R.near.map(([i, v]) => `<div>${av(find(i).c)}${esc(find(i).n)}<small>${nf(v)} ${q.unit}</small></div>`).join('')}</div>` : `<div class="big">? ${q.unit}</div><p class="why">Nastav svůj tip na telefonu. Nejde o rychlost, jde o přesnost.</p>`;
       else mid = R ? `<div class="near guilty">${R.top.slice(0, 4).map(i => `<div>${av(find(i).c)}${esc(find(i).n)}</div>`).join('') || '<p>Nikdo nehlasoval. Zbabělci.</p>'}</div>${R.top.length ? `<h3 style="text-align:center;font-size:clamp(24px,4vw,42px)">${R.top.length > 1 ? 'Odsouzeni společně' : 'Vinen z vůle lidu'}, ${R.votes} ${pl(R.votes, 'hlas', 'hlasy', 'hlasů')}</h3>` : ''}` : `<div class="near">${G.players.map(p => `<div style="max-width:84px;font-size:15px"><span class="av" style="width:64px">${face(p.c)}</span>${esc(p.n)}</div>`).join('')}</div>`;
-      b = `<main class="q"><div class="meta"><span>${esc(CATS[q.c].name)}, ${q.no} z ${q.of}</span>${R ? '' : `<span id="cnt"></span><span id="sec"></span>`}</div>${R ? '' : '<div class="bar"><i></i></div>'}<h2>${esc(q.q)}</h2>${q.foto ? imgHTML(window.fotoNow, R) || '<p class="soft">Fotka v tomhle prohlížeči není. Tipujte naslepo.</p>' : ''}${q.snd && !R ? '<button class="ghost hraj" id="hraj">Přehrát znovu</button>' : ''}${mid}${R ? `<p class="why">${esc(q.why)}${R.pij?.length ? ` <b>${R.pij.length > 1 ? 'Každý odsouzený' : esc(find(R.pij[0]).n)} k tomu pije ${sips(Math.min(5, R.votes))}.</b>` : ''}</p>` : ''}</main>`;
+      b = `<main class="q"><div class="meta"><span>${esc(CATS[q.c].name)}, ${q.no} z ${q.of}${oLok() ? '<b class="lokq">Otázka o lok: kdo to splete, pije</b>' : ''}</span>${R ? '' : `<span id="cnt"></span><span id="sec"></span>`}</div>${R ? '' : '<div class="bar"><i></i></div>'}<h2>${esc(q.q)}</h2>${q.foto ? imgHTML(window.fotoNow, R) || '<p class="soft">Fotka v tomhle prohlížeči není. Tipujte naslepo.</p>' : ''}${q.snd && !R ? '<button class="ghost hraj" id="hraj">Přehrát znovu</button>' : ''}${mid}${R ? `<p class="why">${esc(q.why)}${R.pij?.length ? ` <b>${R.pij.length > 1 ? q.t === 'soud' ? 'Každý odsouzený' : 'Kdo to spletl,' : esc(find(R.pij[0]).n)} ${q.t === 'soud' ? 'k tomu ' : ''}pije ${sips(Math.min(5, R.votes))}.</b>` : ''}</p>` : ''}</main>`;
     } else if (G.phase === 'pen') {
       const P = G.pen, who = P.who.map(find), g = P.give && find(P.give);
       if (!P.r) b = `<main class="pen"><div class="sign blik">Výtahová kontrola</div><div class="pf"><div class="spin">${figure(pick(G.players).c)}</div></div><h2>Kdo to schytá?</h2></main>`;
@@ -412,15 +426,15 @@ function host(saved) {
       playing = true; dock();
       const f = document.createElement('iframe'); f.name = 'hra-' + G.room; f.srcdoc = PAGE; f.title = 'Hra'; document.body.append(f);
     };
-    if ($('#again')) $('#again').onclick = () => { G.players.forEach(p => { p.s = 0; p.st = 0; }); G.pen = null; G.vz = null; G.last = []; G.pan = {}; G.np = UK ? 0 : 2; G.pk = ''; G.qi = 0; G.ans = {}; G.res = null; go('lobby'); };
+    if ($('#again')) $('#again').onclick = () => { G.players.forEach(p => { p.s = 0; p.st = 0; }); G.pen = null; G.vz = null; G.last = []; G.pan = {}; G.ukolu = 0; G.np = UK ? 0 : 2; G.pk = ''; G.qi = 0; G.ans = {}; G.res = null; go('lobby'); };
     if ($('#bye')) $('#bye').onclick = () => { store.del('sk-host'); location.hash = ''; location.reload(); };
   }
   setInterval(() => {
     if (off || paused) return;
     const now = Date.now();
     if (G.phase === 'q') {
-      const nth = Math.floor((SECS[Q().t] * 1000 - (end - now)) / 5000) + 1; if (Q().snd && nth > played && played < 3) { played = nth; Music.riddle(Q().snd); }
-      paintTime(end - now, SECS[Q().t] * 1000);
+      const nth = Math.floor((sekund() * 1000 - (end - now)) / 5000) + 1; if (Q().snd && nth > played && played < 3) { played = nth; Music.riddle(Q().snd); }
+      paintTime(end - now, sekund() * 1000);
       const s = Math.ceil((end - now) / 1000);
       if (s <= 3 && s > 0 && s !== lastTick) { lastTick = s; Music.tick(); }
       if (now > end + 500) reveal(); // půl sekundy navíc pro pomalejší internet
@@ -484,7 +498,7 @@ function player(room) {
   setInterval(() => {
     if (dead) { $('#link').hidden = true; return; }
     if (S?.ph === 'vyz' && !S.pz && $('#vs')) $('#vs').textContent = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
-    if (S?.ph === 'q' && !S.pz) paintTime(deadline - Date.now(), SECS[QS[S.qi].t] * 1000);
+    if (S?.ph === 'q' && !S.pz) paintTime(deadline - Date.now(), (S.lk ? LOK_S : SECS[QS[S.qi].t]) * 1000);
     const e = $('#link'); if (S && (up0() || self !== parent)) { const lost = Date.now() - lastSeen > 9000; e.hidden = !lost; if (lost) e.textContent = 'Čekám na obrazovku moderátora'; }
   }, 150);
 
@@ -507,7 +521,7 @@ function player(room) {
       if (q.t === 'abcd') mid = `<div class="ans">${q.a.map((a, i) => `<button data-v="${i}" class="${got ? i === done ? 'sel' : 'no' : ''}" ${got ? 'disabled' : ''}><b>${L[i]}</b>${esc(a)}</button>`).join('')}</div>`;
       else if (q.t === 'tip') { const v = got ? done : +(Math.round((q.min + q.max) / 2 / q.step) * q.step).toFixed(2); mid = `<div class="big"><span id="tipv">${nf(v)}</span> ${q.unit}</div>${got ? '' : `<div class="slide"><button id="mi" aria-label="Méně">−</button><input type="range" id="tip" aria-label="Tvůj tip" min="${q.min}" max="${q.max}" step="${q.step}" value="${v}"><button id="pl" aria-label="Více">+</button></div><button class="btn" id="ok">Potvrdit tip</button>`}`; }
       else mid = `<div class="vote">${S.ps.map(x => `<button data-v="${x.i}" class="${done === x.i ? 'sel' : ''}" ${got ? 'disabled' : ''}>${av(x.c)}${esc(x.n)}</button>`).join('')}</div>`;
-      b = `<main class="q"><div class="meta"><span>${q.no} z ${q.of}</span><span id="sec"></span></div><div class="bar"><i></i></div><h2>${esc(q.q)}</h2>${q.foto ? imgHTML(tvFoto()) || '<p class="soft" style="text-align:center">Fotka se zaostřuje na televizi.</p>' : ''}${q.snd ? '<p class="soft" style="text-align:center">Poslouchej televizi.</p>' : ''}${mid}${got ? `<p class="soft" style="text-align:center">${S.got.includes(me.i) ? 'Zapsáno. Čekáme na ostatní.' : 'Odesílám…'}</p>` : ''}</main>`;
+      b = `<main class="q"><div class="meta"><span>${q.no} z ${q.of}${S.lk ? '<b class="lokq">Otázka o lok</b>' : ''}</span><span id="sec"></span></div><div class="bar"><i></i></div><h2>${esc(q.q)}</h2>${q.foto ? imgHTML(tvFoto()) || '<p class="soft" style="text-align:center">Fotka se zaostřuje na televizi.</p>' : ''}${q.snd ? '<p class="soft" style="text-align:center">Poslouchej televizi.</p>' : ''}${mid}${got ? `<p class="soft" style="text-align:center">${S.got.includes(me.i) ? 'Zapsáno. Čekáme na ostatní.' : 'Odesílám…'}</p>` : ''}</main>`;
     } else if (S.ph === 'rev' && S.res) {
       const g = S.res.g[me.i] || 0, rank = sorted(S.ps).findIndex(x => x.s === p.s) + 1, guilty = S.res.top?.includes(me.i);
       const t = guilty ? 'Vinen!' : done === undefined ? 'Zaspáno' : q.t === 'tip' ? g > 850 ? 'Přesná muška' : g > 400 ? 'Slušný odhad' : g ? 'Aspoň něco' : 'Úplně vedle' : g ? q.t === 'soud' ? 'S davem' : 'Správně!' : q.t === 'soud' ? 'V menšině' : 'Špatně';

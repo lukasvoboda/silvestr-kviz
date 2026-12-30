@@ -321,3 +321,5 @@ body:has(.popis) .crew{height:clamp(360px,calc(100vh - 252px),760px)}
 :root .wide .q:has(.foto) .ans>*,:root .wide .q:has(.foto) .ans .yes{height:100%!important;background-image:none;justify-content:center;font-size:clamp(19px,2vw,36px);padding:14px 18px}
 :root .wide .q:has(.foto) .foto img,:root .wide .q:has(.why) .foto img{height:58vh}
 }
+
+.lokq{display:inline-block;margin-left:12px;padding:3px 12px;border-radius:10px;background:var(--brass);color:#101a42;font-weight:800}

@@ -2,6 +2,9 @@
 const MODES = { pit: 'loky a úkoly', bez: 'bez alkoholu', off: 'vypnuté' };
 const sips = n => `${n} ${n === 1 ? 'lok' : n < 5 ? 'loky' : 'loků'}`;
 const PANAKU = 2; // kolik panáků nejvýš dostane za hru jeden člověk, pak už jen loky
+const LOK_OTAZEK = 6; // kolik otázek za hru je o lok: kdo odpoví špatně, napije se
+const LOK_S = 15; // vteřin na otázku o lok, stejně jako u ostatních
+const UKOLU = .45; // podíl úkolů proti panákům: 45 % úkol, 55 % panák
 // kdo to schytal: [nadpis, vysvětlení, počet loků]
 const PEN = {
   snek: ['Šnek', 'Nejpomalejší prst ve výtahu.', 2],

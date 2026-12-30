@@ -12,7 +12,9 @@ Silvestrovský kvíz pro až 24 hráčů. Statická stránka bez serveru a bez A
 
 ## Tresty
 
-Po každé tipovačce pije ten, kdo byl nejvíc vedle. U ostatních otázek přijde výtahová kontrola po 2 až 4 otázkách a přednost má nejpomalejší hráč. Poslední v žebříčku platí na konci každého kola kromě posledního panákem, jeden člověk nejvýš dvakrát (`PANAKU` v tresty.js), pak loky. Úkoly místo loků padají asi v polovině ostatních kontrol na jednoho hráče. Pravidla jsou v `makePen` v app.js, texty v tresty.js.
+Po každé tipovačce pije ten, kdo byl nejvíc vedle. U ostatních otázek přijde výtahová kontrola po 2 až 4 otázkách a přednost má nejpomalejší hráč. Poslední v žebříčku platí na konci každého kola kromě posledního panákem, jeden člověk nejvýš dvakrát (`PANAKU` v tresty.js), pak loky. Úkolů je proti panákům asi 45 : 55 (`UKOLU` v tresty.js). Pravidla jsou v `makePen` v app.js, texty v tresty.js.
+
+Šest krátkých otázek za hru je o lok (`LOK_OTAZEK` v tresty.js): kdo odpoví špatně nebo zaspí, napije se.
 
 ## Zkouška fotek
 

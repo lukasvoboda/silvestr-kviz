@@ -338,7 +338,7 @@ function host(saved) {
   function go(ph) {
     G.phase = ph; end = 0;
     if (ph === 'q') { G.ans = {}; G.res = null; end = Date.now() + sekund() * 1000; }
-    autoAt = ph === 'cat' ? Date.now() + 6000 : G.auto && ph === 'rev' ? Date.now() + 11000 : G.auto && ph === 'pen' ? Date.now() + (G.pen.give ? 15000 : G.pen.x || G.pen.pan ? 12000 : 6000) : G.auto && ph === 'board' ? Date.now() + 30000 : 0;
+    autoAt = ph === 'cat' ? Date.now() + 6000 : G.auto && ph === 'rev' ? Date.now() + 11000 : G.auto && ph === 'pen' && !G.pen.x ? Date.now() + (G.pen.give ? 15000 : G.pen.pan ? 12000 : 6000) : G.auto && ph === 'board' ? Date.now() + 30000 : 0;
     save(); draw(); cast(); played = 0;
     if (ph === 'rev' && Q().snd) setTimeout(() => G.phase === 'rev' && Music.riddle(Q().snd, true), 900); else if (ph !== 'q') Music.hush(ph === 'vyz' && VYZVY[G.vz?.k]?.[0] === 'Dvě vteřiny'); // výtahová hudba nesmí rušit písničky z mobilu
     if (ph === 'end') Music.win();
@@ -365,7 +365,7 @@ function host(saved) {
     $('#p2').onclick = () => { save(); leave(1); };
     sure($('#p3'), () => { store.del('sk-host'); leave(2); });
   }
-  const nextTxt = () => ({ lobby: 'Rozjet výtah', cat: 'Na otázku', q: 'Ukončit odpovídání', rev: Q().last ? 'Žebříček' : 'Další otázka', pen: 'Jedeme dál', vyz: [`Spustit ${vyzS(G.vz?.k)} vteřin`, 'Ukončit čas', G.vz?.top.length ? 'Rozdat body' : 'Nikdo nic nedostane'][G.vz?.st || 0], board: 'O patro výš' })[G.phase];
+  const nextTxt = () => ({ lobby: 'Rozjet výtah', cat: 'Na otázku', q: 'Ukončit odpovídání', rev: Q().last ? 'Žebříček' : 'Další otázka', pen: G.pen?.x && G.pen.r ? 'Splněno, jedeme dál' : 'Jedeme dál', vyz: [`Spustit ${vyzS(G.vz?.k)} vteřin`, 'Ukončit čas', G.vz?.top.length ? 'Rozdat body' : 'Nikdo nic nedostane'][G.vz?.st || 0], board: 'O patro výš' })[G.phase];
   const find = i => G.players.find(p => p.i === i) || { n: '?', c: 'jimothy' };
   function count() { const e = $('#cnt'); if (e) e.textContent = `Odpovědělo ${Object.keys(G.ans).length} z ${G.players.length}`; }
 
@@ -405,7 +405,7 @@ function host(saved) {
         const show = who.length ? who : [g];
         const t = !who.length ? P.x ? 'Vybírá, komu dá úkol' : `Rozdává ${sips(P.n)}` : P.x ? P.x : P.cnt ? who.map((p, i) => `${esc(p.n)}: ${sips(P.cnt[i])}`).join(', ') : `${who.length > 1 ? 'Každý' : esc(who[0].n)} pije ${P.pan ? 'panáka' : sips(P.n)}`;
         const why = !g ? PEN[P.k][1] : who.length ? `Rozhodl o tom Šprt: ${esc(g.n)}.` : `${PEN[P.k][1]} Oběť vybírá na telefonu.`;
-        b = `<main class="pen"><div class="sign">${PEN[P.k][0]}</div><div class="pf">${show.length > 6 ? `<div class="many">${show.map(p => av(p.c)).join('')}</div>` : show.map(p => `<div><span class="mv ${who.length ? P.mv || 'd0' : 'dance'}">${figure(p.c)}</span><b>${esc(p.n)}</b></div>`).join('')}</div><h2>${t}</h2><p>${why}</p></main>`;
+        b = `<main class="pen"><div class="sign">${PEN[P.k][0]}</div><div class="pf">${show.length > 6 ? `<div class="many">${show.map(p => av(p.c)).join('')}</div>` : show.map(p => `<div><span class="mv ${who.length ? P.mv || 'd0' : 'dance'}">${figure(p.c)}</span><b>${esc(p.n)}</b></div>`).join('')}</div><h2>${t}</h2><p>${why}${P.x ? ' Hra počká, dokud neklikneš na Splněno.' : ''}</p></main>`;
       }
     } else if (G.phase === 'vyz') {
       const v = G.vz, [n, x, best, jak] = VYZVY[v.k];

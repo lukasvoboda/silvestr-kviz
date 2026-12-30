@@ -139,4 +139,4 @@ const CATS = [
 // kdo je v partě: z těchhle jmen se skládají možnosti u fotek
 const PARTA = ['Adam', 'Lukáš', 'Šimon', 'Tom', 'Víťa', 'Terka', 'Filio', 'Martin', 'Anička', 'Kuba'];
 const QS = CATS.flatMap((c, ci) => c.qs.map((q, i) => ({ t: 'abcd', ...q, c: ci, first: i === 0, last: i === c.qs.length - 1, no: i + 1, of: c.qs.length })));
-const SECS = { abcd: 20, tip: 25, soud: 25 };
+const SECS = { abcd: 10, tip: 10, soud: 10 };

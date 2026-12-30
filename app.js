@@ -187,7 +187,7 @@ function host(saved) {
       const P = G.pen, ok = i => i !== p.i && G.players.some(x => x.i === i);
       if (P.give === p.i && !P.who.length && Array.isArray(m.to) && m.to.length === P.n && m.to.every(ok)) { P.who = [...new Set(m.to)]; P.cnt = P.who.map(i => m.to.filter(x => x === i).length); }
       else return;
-      Music.ding(); if (autoAt) autoAt = Math.max(autoAt, Date.now() + 14000); save(); draw(); cast(); return;
+      Music.ding(); if (autoAt) autoAt = Date.now() + (G.pen.x ? 11000 : 5000); save(); draw(); cast(); return;
     }
     if (m.t === 'ans' && !paused && G.phase === 'q' && m.q === G.qi && !G.ans[p.i] && Date.now() < end + 1500) {
       const q = Q(), v = m.v;
@@ -209,14 +209,14 @@ function host(saved) {
       if (G.phase === 'q') {
         const id = G.qi + ':' + Math.round((end - SECS[q.t] * 1000) / 1000);
         for (const p of my) {
-          const k = p.i + id; vote[k] ??= t + 2500 + Math.random() * 9500;
+          const k = p.i + id; vote[k] ??= t + 1500 + Math.random() * 6000;
           if (G.ans[p.i] || t < vote[k]) continue;
           const v = q.t === 'abcd' ? Math.random() < .5 ? q.ok : Math.floor(Math.random() * 4) : q.t === 'tip' ? Math.round(Math.min(q.max, Math.max(q.min, q.ans * (.6 + Math.random() * .9)))) : pick(G.players).i;
           prijmi({ t: 'ans', i: p.i, k: 'bot', q: G.qi, v });
         }
       }
       const P = G.pen, g = G.phase === 'pen' && P.r && !P.who.length && my.find(p => p.i === P.give);
-      if (!g) dal = 0; else if (!dal) dal = t + 3500; else if (t > dal) { dal = 0; prijmi({ t: 'give', i: g.i, k: 'bot', q: G.qi, to: Array.from({ length: P.n }, () => pick(G.players.filter(x => x !== g)).i) }); }
+      if (!g) dal = 0; else if (!dal) dal = t + 2000; else if (t > dal) { dal = 0; prijmi({ t: 'give', i: g.i, k: 'bot', q: G.qi, to: Array.from({ length: P.n }, () => pick(G.players.filter(x => x !== g)).i) }); }
     }, 300);
   }
   const jeBot = () => G.players.some(p => p.k === 'bot');
@@ -291,7 +291,7 @@ function host(saved) {
   function pen(P) {
     G.pen = P; go('pen');
     const open = () => { if (G.phase !== 'pen' || G.pen !== P || P.r || off) return; if (paused) return setTimeout(open, 500); P.r = 1; Music.ding(); save(); draw(); cast(); };
-    setTimeout(open, 2600);
+    setTimeout(open, 1200);
   }
   function onward() {
     if (G.phase === 'pen') G.last = G.pen.k === 'vsichni' ? [] : G.pen.who;
@@ -314,7 +314,7 @@ function host(saved) {
   function go(ph) {
     G.phase = ph; end = 0;
     if (ph === 'q') { G.ans = {}; G.res = null; end = Date.now() + SECS[Q().t] * 1000; }
-    autoAt = ph === 'cat' ? Date.now() + 6000 : G.auto && ph === 'rev' ? Date.now() + 11000 : G.auto && ph === 'pen' ? Date.now() + (G.pen.x || G.pen.give ? 24000 : 14000) : G.auto && ph === 'board' ? Date.now() + 30000 : 0;
+    autoAt = ph === 'cat' ? Date.now() + 6000 : G.auto && ph === 'rev' ? Date.now() + 11000 : G.auto && ph === 'pen' ? Date.now() + (G.pen.give ? 15000 : G.pen.x ? 12000 : 6000) : G.auto && ph === 'board' ? Date.now() + 30000 : 0;
     save(); draw(); cast(); played = 0;
     if (ph === 'rev' && Q().snd) setTimeout(() => G.phase === 'rev' && Music.riddle(Q().snd, true), 900); else if (ph !== 'q') Music.hush(false);
     if (ph === 'end') Music.win();
@@ -415,10 +415,10 @@ function host(saved) {
     if (off || paused) return;
     const now = Date.now();
     if (G.phase === 'q') {
-      const nth = Math.floor((SECS[Q().t] * 1000 - (end - now)) / 6500) + 1; if (Q().snd && nth > played && played < 3) { played = nth; Music.riddle(Q().snd); }
+      const nth = Math.floor((SECS[Q().t] * 1000 - (end - now)) / 5000) + 1; if (Q().snd && nth > played && played < 2) { played = nth; Music.riddle(Q().snd); }
       paintTime(end - now, SECS[Q().t] * 1000);
       const s = Math.ceil((end - now) / 1000);
-      if (s <= 5 && s > 0 && s !== lastTick) { lastTick = s; Music.tick(); }
+      if (s <= 3 && s > 0 && s !== lastTick) { lastTick = s; Music.tick(); }
       if (now > end + 500) reveal(); // půl sekundy navíc pro pomalejší internet
     } else if (G.phase === 'vyz' && G.vz.st === 1) {
       const l = Math.max(0, Math.ceil((end - now) / 1000)); if ($('#vs')) $('#vs').textContent = l;
@@ -433,13 +433,13 @@ function host(saved) {
   addEventListener('beforeunload', e => { if (G.phase !== 'lobby' && G.phase !== 'end' && !off) e.preventDefault(); });
   draw();
 }
-// rozostřená fotka se během otázky zaostřuje, zvuk se třikrát zopakuje
+// rozostřená fotka se během otázky zaostřuje, zvuk zazní dvakrát
 const imgHTML = (src, done) => src ? `<div class="foto"><img src="${src}" alt="" ${done ? '' : 'class="mlha" style="filter:blur(60px)"'}></div>` : '';
 const tvFoto = () => { try { return parent !== self && parent.fotoNow || ''; } catch { return ''; } };
 function paintTime(left, total) {
   const m = $('.mlha'); if (m) m.style.filter = `blur(${(m.clientWidth * .11 * Math.max(0, (left / total - .12) / .88) ** 1.25).toFixed(1)}px)`;
   const b = $('.bar'); if (!b) return;
-  b.firstChild.style.transform = `scaleX(${Math.max(0, Math.min(1, left / total))})`; b.classList.toggle('hot', left < 5000);
+  b.firstChild.style.transform = `scaleX(${Math.max(0, Math.min(1, left / total))})`; b.classList.toggle('hot', left < 3000);
   const s = $('#sec'); if (s) s.textContent = `${Math.max(0, Math.ceil(left / 1000))} s`;
 }
 function linkInfo() { const e = $('#link'); setTimeout(() => { const up = Net.up > 0; e.hidden = up; if (!up) e.textContent = self !== parent ? '' : document.body.className === 'phone' ? 'Telefon se nemůže připojit. Zkus přepnout mezi Wi-Fi a daty.' : 'Tahle obrazovka nemá spojení, telefony se teď nepřipojí'; if (!e.textContent) e.hidden = true; }, up0() ? 0 : 5000); }

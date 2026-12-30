@@ -1,8 +1,8 @@
 // Výzvy mezi koly: běží čas, pak quiz master naklikne tři nejlepší.
-// [název, zadání, koho odměnit, jak přesně na to, vteřiny (jinak VYZ_S), trest s pitím, trest bez alkoholu]
+// [název, zadání, koho odměnit, jak přesně na to, vteřiny (jinak VYZ_S), trest s pitím, trest bez alkoholu, body pro každého, kdo uspěl (pak se nevybírají tři nejlepší)]
 const VYZ_BODY = [500, 300, 200], VYZ_S = 30;
 const VYZVY = [
-  ['Kamenná tvář', 'Dívejte se sousedovi do očí. Kdo se zasměje, končí.', 'Odměň tři nejtvrdší.', 'Udělejte dvojice. Kdo se zasměje, vypadává, a kdo vydržel, najde si dalšího soupeře.'],
+  ['Kamenná tvář', 'Udělejte dvojice a dívejte se soupeři do očí. Kdo se zasměje, prohrál.', 'Klikni na každého, kdo se nezasmál.', 'Hraje se jen jedno kolo, všichni naráz. Když je vás lichý počet, udělejte jednu trojici.', 0, 'Kdo se zasměje, pije 2 loky.', 'Kdo se zasměje, dostane od soupeře úkol.', 200],
   ['Řada mlčení', 'Seřaďte se podle věku. Beze slov a bez ukazování na prstech.', 'Odměň tři, kdo řadu zachránili.', 'Nejmladší stojí vlevo, nejstarší vpravo. Kdo promluví, jde na konec a nic nedostane.'],
   ['Čáp', 'Stůjte na jedné noze a ničeho se nedržte.', 'Odměň tři, co vydrželi nejdéle.', 'Skleničky nejdřív odložte. Kdo se dotkne země druhou nohou nebo se chytí, sedá si.', 0, 'Kdo spadne první, pije 2 loky.', 'Kdo spadne první, dostane od ostatních úkol.'],
   ['Lovci pokladů', 'Přineste nejdivnější věc, kterou v tomhle domě najdete.', 'Odměň tři nejhorší poklady.', 'Každý přinese jednu věc. Kdo se nevrátí do konce času, nehodnotí se.', 60],

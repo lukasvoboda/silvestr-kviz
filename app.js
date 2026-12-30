@@ -23,6 +23,9 @@ function doors(fn) { const d = $('#doors'); d.classList.add('shut'); setTimeout(
 let wl; const awake = async () => { try { wl = await navigator.wakeLock.request('screen'); } catch {} };
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && wl) awake(); });
 
+// mazání až na druhé klepnutí
+const sure = (b, fn) => b.onclick = () => { if (b.dataset.ok) return fn(); const t = b.textContent; b.dataset.ok = 1; b.textContent = 'Opravdu smazat?'; b.classList.add('hot'); setTimeout(() => { delete b.dataset.ok; b.textContent = t; b.classList.remove('hot'); }, 4000); };
+
 /* ---------- úvod ---------- */
 function home(msg) {
   document.body.className = 'wide';
@@ -32,10 +35,10 @@ function home(msg) {
   <p>${msg ? esc(msg) : 'Silvestrovský kvíz pro celou partu. Každý hraje na svém telefonu.'}</p>
   <form id="jf"><input type="text" id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="KÓD" aria-label="Kód z televize"><button class="btn">Nastoupit</button></form>
   <p class="soft">Kód najdeš na televizi. Hru zakládá jen jeden člověk, ten u televize.</p>
-  <div class="row" style="justify-content:center">${can ? `<button class="ghost" id="old">Pokračovat ve hře ${esc(old.room)}</button>` : ''}<button class="ghost" id="new">Založit hru na televizi</button></div></main>`;
+  <div class="row" style="justify-content:center">${can ? `<button class="ghost" id="old">Pokračovat ve hře ${esc(old.room)}</button><button class="ghost" id="del">Smazat hru ${esc(old.room)}</button>` : ''}<button class="ghost" id="new">Založit hru na televizi</button></div></main>`;
   $('#jf').onsubmit = e => { e.preventDefault(); const c = $('#code').value.trim().toUpperCase(); if (!CODE.test(c)) return $('#code').focus(); try { history.replaceState(null, '', '#' + c); } catch {} player(c); };
   $('#new').onclick = () => { Music.start(); host(null); };
-  if (can) $('#old').onclick = () => { Music.start(); host(old); };
+  if (can) { $('#old').onclick = () => { Music.start(); host(old); }; sure($('#del'), () => { store.del('sk-host'); home('Rozehraná hra je smazaná.'); }); }
 }
 
 /* ---------- lobby: večírek před výtahem ---------- */
@@ -80,7 +83,7 @@ function emote(i, e) {
 function host(saved) {
   document.body.className = 'wide'; awake();
   const G = saved || { id: rnd(8), room: rnd(4), phase: 'lobby', qi: 0, players: [], ans: {}, res: null, auto: true };
-  let end = 0, playing = false, busy = false, autoAt = 0, lastTick = 0, seen = {}, gone = G.gone || (G.gone = []);
+  let paused = 0, end = 0, playing = false, busy = false, autoAt = 0, lastTick = 0, seen = {}, gone = G.gone || (G.gone = []);
   if (saved && G.phase === 'q') end = Date.now() + SECS[QS[G.qi].t] * 1000; // po obnovení stránky otázka běží znovu
   // moderátor smí být jen jeden: h = tahle obrazovka, b = kdy převzala hru; novější vyhrává
   const me = rnd(8); let born = Date.now(), off = false, since = Date.now();
@@ -92,7 +95,7 @@ function host(saved) {
   const Q = () => QS[G.qi];
   const save = () => { G.at = Date.now(); store.set('sk-host', G); };
   const online = p => Date.now() - (seen[p.i] || 0) < 14000;
-  const pub = () => ({ h: me, b: born, g: G.id, v: Date.now(), ph: G.phase, qi: G.qi, left: Math.max(0, end - Date.now()), got: Object.keys(G.ans), res: G.res, gone, ps: G.players.map(({ i, n, c, s }) => ({ i, n, c, s })) });
+  const pub = () => ({ h: me, b: born, g: G.id, v: Date.now(), ph: G.phase, qi: G.qi, pz: paused ? 1 : 0, left: Math.max(0, end - (paused || Date.now())), got: Object.keys(G.ans), res: G.res, gone, ps: G.players.map(({ i, n, c, s }) => ({ i, n, c, s })) });
   const cast = () => { if (!off) Net.send('s', pub()); };
 
   Net.join(G.room, 'p', m => {
@@ -110,7 +113,7 @@ function host(saved) {
     }
     seen[p.i] = Date.now();
     if (m.t === 'emo' && G.phase === 'lobby') return emote(p.i, m.e);
-    if (m.t === 'ans' && G.phase === 'q' && m.q === G.qi && !G.ans[p.i] && Date.now() < end + 1500) {
+    if (m.t === 'ans' && !paused && G.phase === 'q' && m.q === G.qi && !G.ans[p.i] && Date.now() < end + 1500) {
       const q = Q(), v = m.v;
       if (q.t === 'abcd' ? !(Number.isInteger(v) && v >= 0 && v < 4) : q.t === 'tip' ? !(typeof v === 'number' && v >= q.min && v <= q.max) : !G.players.some(x => x.i === v)) return;
       G.ans[p.i] = { v, l: Math.max(0, end - Date.now()) / (SECS[q.t] * 1000) };
@@ -146,13 +149,23 @@ function host(saved) {
     if (ph === 'end') Music.win();
   }
   function nextStep() {
-    if (busy) return; autoAt = 0;
+    if (busy || paused || off) return; autoAt = 0;
     const ride = f => { busy = true; doors(() => { busy = false; f(); }); };
     if (G.phase === 'lobby') return G.players.length && ride(() => { Music.ding(); go('cat'); });
     if (G.phase === 'cat') return go('q');
     if (G.phase === 'q') return reveal();
     if (G.phase === 'rev') { if (Q().last) return go(G.qi === QS.length - 1 ? 'end' : 'board'); G.qi++; return go('q'); }
     if (G.phase === 'board') return ride(() => { G.qi++; Music.ding(); go('cat'); });
+  }
+  function stop() {
+    if (paused || busy || off) return;
+    paused = Date.now(); cast();
+    const o = document.createElement('div'); o.className = 'pause'; o.innerHTML = `<div role="dialog" aria-modal="true" aria-label="Hra stojí"><h2>Výtah stojí</h2><p>Čas neběží a body zůstávají.</p><button class="btn" id="p1">Pokračovat</button><button class="ghost" id="p2">Odejít na úvod a hru si nechat</button><button class="ghost" id="p3">Ukončit a smazat hru</button></div>`;
+    document.body.append(o); $('#p1').focus();
+    $('#p1').onclick = () => { const d = Date.now() - paused; if (end) end += d; if (autoAt) autoAt += d; paused = 0; o.remove(); cast(); };
+    const leave = pz => { const m = { ...pub(), pz }; off = true; o.remove(); Net.send('s', m); setTimeout(() => Net.send('s', { ...m, v: Date.now() }), 250); setTimeout(() => { if (location.hash) history.replaceState(null, '', location.pathname + location.search); location.reload(); }, 600); };
+    $('#p2').onclick = () => { save(); leave(1); };
+    sure($('#p3'), () => { store.del('sk-host'); leave(2); });
   }
   const nextTxt = () => ({ lobby: 'Rozjet výtah', cat: 'Na otázku', q: 'Ukončit odpovídání', rev: Q().last ? 'Žebříček' : 'Další otázka', board: 'O patro výš' })[G.phase];
   const find = i => G.players.find(p => p.i === i) || { n: '?', c: 'jimothy' };
@@ -162,7 +175,7 @@ function host(saved) {
     if (G.phase === 'lobby' && $('#stage')) { stageSync(G.players); $('#next').disabled = !G.players.length; return; }
     if (playing) { const b = $('#next'); if (G.phase === 'end') { playing = false; $('iframe')?.remove(); } else { b.textContent = nextTxt(); return; } }
     const url = location.origin + location.pathname + location.search + '#' + G.room, q = Q();
-    const head = `<header>${floors(G.phase === 'lobby' ? -1 : G.phase === 'end' ? CATS.length : q.c)}<div class="tools">${G.phase !== 'lobby' ? `<span>Kód <b class="pts">${G.room}</b></span>` : ''}<button class="ghost" id="mus">${Music.on ? 'Ztlumit hudbu' : 'Pustit hudbu'}</button></div></header>`;
+    const head = `<header>${floors(G.phase === 'lobby' ? -1 : G.phase === 'end' ? CATS.length : q.c)}<div class="tools">${G.phase !== 'lobby' ? `<span>Kód <b class="pts">${G.room}</b></span>` : ''}${G.phase !== 'end' ? '<button class="ghost" id="stop">Zastavit hru</button>' : ''}<button class="ghost" id="mus">${Music.on ? 'Ztlumit hudbu' : 'Pustit hudbu'}</button></div></header>`;
     let b = '', extra = '';
     if (G.phase === 'lobby') {
       const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
@@ -181,12 +194,14 @@ function host(saved) {
     app.innerHTML = head + b + `<footer>${nextTxt() ? `<button class="btn" id="next" ${G.phase === 'lobby' && !G.players.length ? 'disabled' : ''}>${nextTxt()}</button>` : ''}${extra}</footer>`;
     count(); if (G.phase === 'end') confetti(); else scrollTo(0, 0);
     $('#mus').onclick = e => { Music.start(); e.target.textContent = Music.toggle() ? 'Ztlumit hudbu' : 'Pustit hudbu'; };
+    if ($('#stop')) $('#stop').onclick = stop;
     if ($('#next')) $('#next').onclick = nextStep;
     if ($('#auto')) $('#auto').onchange = e => { G.auto = e.target.checked; save(); };
     if ($('#stage')) { stageSync(G.players, true); $('#stage').onclick = e => { const x = e.target.closest('.fig'); if (!x) return; gone.push(x.dataset.i); G.players = G.players.filter(p => p.i !== x.dataset.i); save(); draw(); cast(); }; }
     if ($('#play')) $('#play').onclick = () => {
       playing = true;
-      app.innerHTML = `<footer class="dock"><span>Kód <b class="pts">${G.room}</b></span><button class="btn" id="next">${nextTxt()}</button><button class="ghost" id="back">Zpět</button></footer>`;
+      app.innerHTML = `<footer class="dock"><span>Kód <b class="pts">${G.room}</b></span><button class="btn" id="next">${nextTxt()}</button><button class="ghost" id="stop">Zastavit</button><button class="ghost" id="back">Zpět</button></footer>`;
+      $('#stop').onclick = stop;
       const f = document.createElement('iframe'); f.name = 'hra-' + G.room; f.srcdoc = PAGE; f.title = 'Hra'; document.body.append(f);
       $('#next').onclick = nextStep;
       $('#back').onclick = () => { playing = false; f.remove(); draw(); };
@@ -195,7 +210,7 @@ function host(saved) {
     if ($('#bye')) $('#bye').onclick = () => { store.del('sk-host'); location.hash = ''; location.reload(); };
   }
   setInterval(() => {
-    if (off) return;
+    if (off || paused) return;
     const now = Date.now();
     if (G.phase === 'q') {
       paintTime(end - now, SECS[Q().t] * 1000);
@@ -206,7 +221,7 @@ function host(saved) {
   }, 100);
   setInterval(cast, 2000);
   setInterval(() => { if (G.phase === 'lobby' && $('#stage') && G.players.length) bubble(G.players[Math.floor(Math.random() * G.players.length)].i); }, 5000);
-  addEventListener('beforeunload', e => { if (G.phase !== 'lobby' && G.phase !== 'end') e.preventDefault(); });
+  addEventListener('beforeunload', e => { if (G.phase !== 'lobby' && G.phase !== 'end' && !off) e.preventDefault(); });
   draw();
 }
 function paintTime(left, total) {
@@ -222,16 +237,18 @@ function player(room) {
   document.body.className = 'phone';
   const K = 'sk-p-' + room;
   const me = store.get(K) || { i: rnd(6), k: rnd(12), n: store.get('sk-nick') || '', c: null, joined: false, g: '' };
-  let S = null, key = '', mine = {}, deadline = 0, lastSeen = 0, sending = false, note = '', lastEmo = 0;
+  let S = null, key = '', mine = {}, deadline = 0, lastSeen = 0, sending = false, note = '', lastEmo = 0, dead = false;
   const put = d => Net.send('p', { i: me.i, k: me.k, ...d });
   const mySelf = () => S?.ps.find(p => p.i === me.i);
   const answer = v => { mine[S.qi] = v; if (navigator.vibrate) navigator.vibrate(30); put({ t: 'ans', q: S.qi, v }); render(true); };
 
   Net.join(room, 's', m => {
-    if (typeof m.v !== 'number' || !Array.isArray(m.ps) || !QS[m.qi] || (S && m.g === S.g && m.v <= S.v) || (S && m.g !== S.g && Date.now() - lastSeen < 5000)) return;
+    if (dead || typeof m.v !== 'number' || !Array.isArray(m.ps) || !QS[m.qi] || (S && m.g === S.g && m.v <= S.v) || (S && m.g !== S.g && Date.now() - lastSeen < 5000)) return;
     if (me.g !== m.g) { me.g = m.g; me.joined = false; me.c = null; me.i = rnd(6); me.k = rnd(12); sending = false; mine = {}; } // nová hra, nástup od začátku
     if (S && m.ph === 'lobby' && S.ph !== 'lobby') mine = {};
     S = m; lastSeen = Date.now(); deadline = Date.now() + m.left;
+    if (m.pz === 2) { dead = true; store.del(K); $('#pz')?.remove(); app.innerHTML = '<main class="home"><h2 style="font-size:36px">Hru na televizi ukončili</h2><p>Až založí novou, naskenuj její QR kód nebo zadej nový kód.</p><button class="btn" id="hm">Zadat kód</button></main>'; $('#hm').onclick = () => { location.hash = ''; }; return; }
+    if (!m.pz) $('#pz')?.remove(); else if (!$('#pz')) { const o = document.createElement('div'); o.id = 'pz'; o.className = 'pause'; o.innerHTML = '<div><h2>Výtah stojí</h2><p>Hru někdo zastavil na televizi. Body ti zůstávají.</p></div>'; document.body.append(o); }
     if (S.gone?.includes(me.i)) { store.del(K); me.joined = false; sending = false; me.i = rnd(6); me.k = rnd(12); note = 'Moderátor tě vyhodil z výtahu. Můžeš to zkusit znovu.'; }
     if (mySelf()) { if (!me.joined) { me.joined = true; store.set(K, me); awake(); } sending = false; }
     else if (sending && S.ps.some(p => p.c === me.c)) { sending = false; me.c = null; note = 'Tuhle postavu ti někdo vyfoukl. Vyber si jinou.'; }
@@ -239,14 +256,15 @@ function player(room) {
   }, linkInfo);
 
   setInterval(() => {
-    if (!S) return;
+    if (!S || dead) return;
     if (sending || (me.joined && !mySelf())) put({ t: 'join', n: me.n, c: me.c });
     else if (S.ph === 'q' && mine[S.qi] !== undefined && !S.got.includes(me.i)) put({ t: 'ans', q: S.qi, v: mine[S.qi] });
   }, 1500);
-  setInterval(() => me.joined && put({ t: 'hi' }), 5000);
+  setInterval(() => me.joined && !dead && put({ t: 'hi' }), 5000);
   setTimeout(() => { if (!S && $('#why')) $('#why').textContent = up0() ? `Hra ${room} teď neběží. Zkontroluj kód na televizi.` : 'Telefon se nemůže připojit. Zkus přepnout mezi Wi-Fi a mobilními daty.'; }, 9000);
   setInterval(() => {
-    if (S?.ph === 'q') paintTime(deadline - Date.now(), SECS[QS[S.qi].t] * 1000);
+    if (dead) { $('#link').hidden = true; return; }
+    if (S?.ph === 'q' && !S.pz) paintTime(deadline - Date.now(), SECS[QS[S.qi].t] * 1000);
     const e = $('#link'); if (S && (up0() || self !== parent)) { const lost = Date.now() - lastSeen > 9000; e.hidden = !lost; if (lost) e.textContent = 'Čekám na obrazovku moderátora'; }
   }, 150);
 

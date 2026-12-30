@@ -415,7 +415,7 @@ function host(saved) {
     if (off || paused) return;
     const now = Date.now();
     if (G.phase === 'q') {
-      const nth = Math.floor((SECS[Q().t] * 1000 - (end - now)) / 5000) + 1; if (Q().snd && nth > played && played < 2) { played = nth; Music.riddle(Q().snd); }
+      const nth = Math.floor((SECS[Q().t] * 1000 - (end - now)) / 5000) + 1; if (Q().snd && nth > played && played < 3) { played = nth; Music.riddle(Q().snd); }
       paintTime(end - now, SECS[Q().t] * 1000);
       const s = Math.ceil((end - now) / 1000);
       if (s <= 3 && s > 0 && s !== lastTick) { lastTick = s; Music.tick(); }
@@ -433,7 +433,7 @@ function host(saved) {
   addEventListener('beforeunload', e => { if (G.phase !== 'lobby' && G.phase !== 'end' && !off) e.preventDefault(); });
   draw();
 }
-// rozostřená fotka se během otázky zaostřuje, zvuk zazní dvakrát
+// rozostřená fotka se během otázky zaostřuje, zvuk zazní třikrát
 const imgHTML = (src, done) => src ? `<div class="foto"><img src="${src}" alt="" ${done ? '' : 'class="mlha" style="filter:blur(60px)"'}></div>` : '';
 const tvFoto = () => { try { return parent !== self && parent.fotoNow || ''; } catch { return ''; } };
 function paintTime(left, total) {

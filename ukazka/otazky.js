@@ -21,7 +21,7 @@ const CATS = [
 ];
 const PARTA = CHARS.filter(c => ['pavel', 'swift', 'haaland', 'babis', 'trump', 'zendaya', 'huang', 'farna', 'jilek', 'badbunny'].includes(c.id)).map(c => c.n);
 const QS = CATS.flatMap((c, ci) => c.qs.map((q, i) => ({ t: 'abcd', ...q, c: ci, first: i === 0, last: i === c.qs.length - 1, no: i + 1, of: c.qs.length })));
-const SECS = { abcd: 10, tip: 10, soud: 10 };
+const SECS = { abcd: 15, tip: 15, soud: 15 };
 const VYZ_BODY = [500, 300, 200], VYZ_S = 30;
 const VYZVY = [
   ['Socha', 'Zastavte se uprostřed pohybu a ani se nehněte.', 'Odměň tři nejlepší sochy.'],
@@ -40,7 +40,7 @@ window.UKAZKA = {
     return {
       lobby: 'Lobby. Naskenujte kód telefonem, vyberte si nick a postavu. Tance z telefonu uvidí všichni tady. Jsi na to sám? Přidej si cvičné hráče.',
       cat: 'Každé kolo je jedno patro. Ukázka má čtyři, ostrá hra sedm.',
-      q: q.foto ? 'Fotka se postupně zaostřuje. V ostré hře tu budou lidi z naší party s divokým filtrem.' : q.snd ? 'Hudební hádanka. Melodie zazní dvakrát a pokaždé skončí moc brzo.' : q.t === 'tip' ? 'Tipovačka. Na telefonu nastavíš číslo. O body rozhoduje přesnost, ne rychlost.' : q.t === 'soud' ? 'Lidový soud. Hlasujete o sobě navzájem a body má, kdo hlasuje s většinou.' : 'Všichni odpovídají naráz na telefonu. Čím rychlejší správná odpověď, tím víc bodů. Za správné odpovědi v řadě je bonus.',
+      q: q.foto ? 'Fotka se postupně zaostřuje. V ostré hře tu budou lidi z naší party s divokým filtrem.' : q.snd ? 'Hudební hádanka. Melodie zazní třikrát a pokaždé skončí moc brzo.' : q.t === 'tip' ? 'Tipovačka. Na telefonu nastavíš číslo. O body rozhoduje přesnost, ne rychlost.' : q.t === 'soud' ? 'Lidový soud. Hlasujete o sobě navzájem a body má, kdo hlasuje s většinou.' : 'Všichni odpovídají naráz na telefonu. Čím rychlejší správná odpověď, tím víc bodů. Za správné odpovědi v řadě je bonus.',
       rev: q.t === 'soud' ? 'Odsouzený dostane 300 bodů odškodné. V picím režimu pije podle počtu hlasů.' : 'Vyhodnocení vidí všichni ve stejnou chvíli. Na telefonu máš svoje body a pořadí.',
       pen: 'Výtahová kontrola přijde vždycky po pár otázkách. Někdo pije, plní úkol, nebo rozdává. V lobby jde přepnout jen na úkoly nebo úplně vypnout.',
       vyz: ['Výzva pro celou místnost. Čas pouští quiz master tady na televizi.', 'Všichni plní výzvu a quiz master sleduje, komu to jde.', 'Quiz master naklikne tři nejlepší v pořadí. Dostanou 500, 300 a 200 bodů.'][G.vz?.st || 0],

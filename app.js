@@ -43,7 +43,8 @@ function home(msg) {
 
 /* ---------- lobby: večírek před výtahem ---------- */
 const SAY = ['Kde je bar?', 'Já to vyhraju.', 'Kdo nese chlebíčky?', 'Už je půlnoc?', 'Kdo pustil tuhle hudbu?', 'Jsem tu kvůli salátu.', 'Šetřím se na půlnoc.', 'Nikomu neříkej moje skóre.', 'Tady to žije!', 'Kdo se mnou na panáka?', 'Podvádět se bude?', 'Tohle je můj song!'];
-const EMO = [['dance', 'Tancovat'], ['jump', 'Skočit'], ['spin', 'Otočka'], ['say', 'Hláška']];
+const EMO = [['dance', 'Disko'], ['jump', 'Skok'], ['spin', 'Otočka'], ['say', 'Hláška'], ['floss', 'Floss'], ['griddy', 'Griddy'], ['dab', 'Dab'], ['kazak', 'Kazačok'], ['robot', 'Robot'], ['heli', 'Vrtulník'], ['head', 'Na hlavě'], ['worm', 'Housenka']];
+function move(m, name) { EMO.forEach(e => m.classList.remove(e[0])); m.getBoundingClientRect(); m.classList.add(name); clearTimeout(m.t); m.t = setTimeout(() => m.classList.remove(name), 3200); }
 const stageHTML = `<div class="crew" id="stage"><div class="flags">${'<i></i>'.repeat(14)}</div><div class="ball"></div><i class="beam a"></i><i class="beam b"></i><i class="beam c"></i>
   <div class="gate"><span class="sign" id="aboard"></span><div class="cab"><i></i><i></i></div></div><div class="floor"></div></div>`;
 function stageSync(ps, silent) {
@@ -76,7 +77,7 @@ function bubble(i, txt) {
 function emote(i, e) {
   const f = $(`#stage [data-i="${i}"]`); if (!f || !EMO[e]) return;
   if (EMO[e][0] === 'say') return bubble(i);
-  const m = f.querySelector('.mv'); m.classList.remove('dance', 'jump', 'spin'); m.getBoundingClientRect(); m.classList.add(EMO[e][0]); clearTimeout(m.t); m.t = setTimeout(() => m.classList.remove(EMO[e][0]), 2400);
+  move(f.querySelector('.mv'), EMO[e][0]);
 }
 
 /* ---------- moderátor: jediný, kdo počítá body ---------- */
@@ -220,7 +221,7 @@ function host(saved) {
     } else if (autoAt && now > autoAt) nextStep();
   }, 100);
   setInterval(cast, 2000);
-  setInterval(() => { if (G.phase === 'lobby' && $('#stage') && G.players.length) bubble(G.players[Math.floor(Math.random() * G.players.length)].i); }, 5000);
+  setInterval(() => { if (G.phase === 'lobby' && $('#stage') && G.players.length) emote(G.players[Math.floor(Math.random() * G.players.length)].i, Math.random() < .5 ? 3 : Math.floor(Math.random() * EMO.length)); }, 4000);
   addEventListener('beforeunload', e => { if (G.phase !== 'lobby' && G.phase !== 'end' && !off) e.preventDefault(); });
   draw();
 }
@@ -299,7 +300,7 @@ function player(room) {
     if (S.ph === 'end') confetti();
     app.querySelectorAll('[data-e]').forEach(x => x.onclick = () => {
       if (Date.now() - lastEmo < 700) return; lastEmo = Date.now(); const e = +x.dataset.e, m = $('.solo .mv'); put({ t: 'emo', e });
-      m.className = 'mv d0'; m.getBoundingClientRect(); m.classList.add(e === 3 ? 'jump' : EMO[e][0]); setTimeout(() => { m.className = 'mv d0'; }, 2400);
+      move(m, EMO[e][0] === 'say' ? 'jump' : EMO[e][0]);
     });
     app.querySelectorAll('.ans button,.vote button').forEach(x => x.onclick = () => answer(q.t === 'abcd' ? +x.dataset.v : x.dataset.v));
     const r = $('#tip');

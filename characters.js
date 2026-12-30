@@ -109,7 +109,7 @@ function face(id, bare) {
 function figure(id) {
   const c = CHAR[id] || CHARS[0], fur = c.animal === 'monkey' ? '#8a6a4f' : c.animal === 'raccoon' ? '#8d8a88' : null;
   const top = fur || c.tc, leg = fur || (['#ffffff', '#f4efe2', '#ece7dc'].includes(c.tc) ? '#3d4a63' : '#241d26'), shoe = fur ? '#2f2b2c' : c.top === 'tee' ? '#fff' : '#0e0c10', hand = fur || c.skin;
-  const arm = (x, k) => `<g class="arm ${k}"><path d="M${x} 104v22" stroke="${top}" stroke-width="13" stroke-linecap="round"/><circle cx="${x}" cy="134" r="6.500" fill="${hand}"/></g>`;
+  const arm = (x, k) => `<g class="arm ${k}"><path d="M${x} 104v22" stroke="rgba(0,0,0,.28)" stroke-width="16" stroke-linecap="round"/><path d="M${x} 104v22" stroke="${top}" stroke-width="13" stroke-linecap="round"/><circle cx="${x}" cy="134" r="6.500" fill="${hand}"/></g>`;
   const lg = (x, k) => `<g class="leg ${k}"><path d="M${x} 134v22" stroke="${leg}" stroke-width="15" stroke-linecap="round"/><path d="M${x - 9} 168q0-9 10-9t11 9z" fill="${shoe}"/></g>`;
-  return `<svg viewBox="0 0 100 170" aria-hidden="true">${lg(38, 'l')}${lg(62, 'r')}${arm(17, 'l')}${arm(83, 'r')}<path d="M12 99h76l-9 32q-2 9-11 9H32q-9 0-11-9z" fill="${top}"/><svg width="100" height="100" viewBox="0 0 100 100">${face(id, true)}</svg></svg>`;
+  return `<svg viewBox="0 0 100 170" aria-hidden="true">${lg(38, 'l')}${lg(62, 'r')}<path d="M12 99h76l-9 32q-2 9-11 9H32q-9 0-11-9z" fill="${top}"/><svg width="100" height="100" viewBox="0 0 100 100">${face(id, true)}</svg>${arm(17, 'l')}${arm(83, 'r')}</svg>`;
 }

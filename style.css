@@ -163,14 +163,33 @@ iframe{position:fixed;inset:0;width:100%;height:calc(100% - 66px);border:0;z-ind
 .mv.dance{animation:disco .6s ease-in-out infinite}.mv.dance .arm.l{animation:up .3s infinite alternate}.mv.dance .arm.r{animation:up2 .3s infinite alternate-reverse}.mv.dance .leg{animation:step .3s infinite alternate}
 .mv.jump{animation:jump .6s ease-out 4}.mv.jump .arm.l{animation:up .3s infinite alternate}.mv.jump .arm.r{animation:up2 .3s infinite alternate}
 .mv.spin{animation:spin .6s linear 4}
-.solo{width:min(200px,44vw,25vh);margin:0 auto}.emo{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;max-width:360px}.emo button{min-height:54px;font-weight:700;font-size:18px}
+.solo{width:min(200px,44vw,25vh);margin:0 auto}.emo{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%;max-width:360px}.emo button{min-height:50px;font-weight:700;font-size:16px;padding:6px 4px}
 @keyframes bob{50%{transform:translateY(-3.5%) scaleY(1.02)}}@keyframes sway{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
 @keyframes swing{from{transform:rotate(16deg)}to{transform:rotate(-14deg)}}@keyframes step{from{transform:rotate(22deg)}to{transform:rotate(-22deg)}}
 @keyframes up{from{transform:rotate(125deg)}to{transform:rotate(165deg)}}@keyframes up2{from{transform:rotate(-125deg)}to{transform:rotate(-165deg)}}
 @keyframes disco{0%,100%{transform:translateX(-7%) rotate(-7deg)}50%{transform:translateX(7%) rotate(7deg)}}@keyframes jump{50%{transform:translateY(-26%)}}@keyframes spin{50%{transform:scaleX(-1)}}
 @keyframes beam{from{transform:rotate(var(--r))}to{transform:rotate(var(--s))}}@keyframes pop{from{transform:translateX(-50%) scale(.5)}}
 @media(max-width:760px){.lobby{grid-template-columns:minmax(0,1fr)}.crew{height:min(60vh,430px);order:-1}}
-@media(prefers-reduced-motion:reduce){.mv,.arm,.leg,.ball,.beam,.mv.dance,.mv.spin,.mv.jump{animation:none!important}.fig{transition:none}}
+/* tance */
+.mv.floss{animation:flB .5s ease-in-out infinite}.mv.floss .arm{animation:flA .5s ease-in-out infinite}.mv.floss .leg{animation:flL .5s ease-in-out infinite}
+@keyframes flB{0%,100%{transform:translateX(-7%)}50%{transform:translateX(7%)}}@keyframes flA{0%,100%{transform:rotate(-62deg)}50%{transform:rotate(62deg)}}@keyframes flL{0%,100%{transform:rotate(-10deg)}50%{transform:rotate(10deg)}}
+.mv.griddy{animation:grB 3.2s linear}.mv.griddy .leg.l{animation:grL .4s ease-in-out infinite alternate}.mv.griddy .leg.r{animation:grL .4s ease-in-out infinite alternate-reverse}.mv.griddy .arm.l{animation:grAl 3.2s ease-in-out}.mv.griddy .arm.r{animation:grAr 3.2s ease-in-out}
+@keyframes grB{0%,100%{transform:none}10%{transform:translate(-16%,-5%) rotate(-5deg)}20%{transform:translate(-26%,0)}30%{transform:translate(-14%,-5%) rotate(5deg)}40%{transform:translate(0,0)}50%{transform:translate(16%,-5%) rotate(5deg)}60%{transform:translate(26%,0)}70%{transform:translate(0,-5%)}75%,95%{transform:translateY(2%) scaleY(.96)}}
+@keyframes grL{from{transform:rotate(38deg)}to{transform:rotate(-8deg)}}
+@keyframes grAl{0%,20%,40%,60%{transform:rotate(55deg)}10%,30%,50%,68%{transform:rotate(-40deg)}76%,95%{transform:rotate(-155deg) scaleY(1.6)}}@keyframes grAr{0%,20%,40%,60%{transform:rotate(40deg)}10%,30%,50%,68%{transform:rotate(-55deg)}76%,95%{transform:rotate(155deg) scaleY(1.6)}}
+.mv.dab{animation:dbB 1.6s ease-out infinite}.mv.dab .arm.l{animation:dbL 1.6s ease-out infinite}.mv.dab .arm.r{animation:dbR 1.6s ease-out infinite}
+@keyframes dbB{0%,50%,100%{transform:none}12%,42%{transform:rotate(11deg)}62%,92%{transform:rotate(-11deg)}}@keyframes dbL{0%,50%,100%{transform:rotate(10deg)}12%,42%{transform:rotate(122deg)}62%,92%{transform:rotate(-118deg)}}@keyframes dbR{0%,50%,100%{transform:rotate(-10deg)}12%,42%{transform:rotate(118deg)}62%,92%{transform:rotate(-122deg)}}
+.mv.kazak{animation:kzB .4s ease-in-out infinite}.mv.kazak .arm.l{animation:none;transform:rotate(-82deg)}.mv.kazak .arm.r{animation:none;transform:rotate(82deg)}.mv.kazak .leg.l{animation:kzL .8s ease-in-out infinite}.mv.kazak .leg.r{animation:kzR .8s ease-in-out infinite}
+@keyframes kzB{0%,100%{transform:translateY(9%)}50%{transform:translateY(-3%)}}@keyframes kzL{0%,50%,100%{transform:rotate(4deg) scaleY(.7)}25%{transform:rotate(78deg)}}@keyframes kzR{0%,50%,100%{transform:rotate(-4deg) scaleY(.7)}75%{transform:rotate(-78deg)}}
+.mv.robot{animation:rbB 1.6s steps(1) infinite}.mv.robot .arm.l{animation:rbL 1.6s steps(1) infinite}.mv.robot .arm.r{animation:rbR 1.6s steps(1) infinite}.mv.robot .leg{animation:none}
+@keyframes rbB{0%{transform:rotate(-6deg)}25%{transform:translateX(5%)}50%{transform:rotate(6deg)}75%{transform:translateX(-5%) scaleY(.95)}}@keyframes rbL{0%{transform:rotate(90deg)}25%{transform:rotate(180deg)}50%{transform:rotate(0)}75%{transform:rotate(90deg)}}@keyframes rbR{0%{transform:rotate(0)}25%{transform:rotate(-90deg)}50%{transform:rotate(-90deg)}75%{transform:rotate(-180deg)}}
+.mv.heli{animation:hlB 3.2s ease-in-out}.mv.heli .arm.l{animation:turn .32s linear infinite}.mv.heli .arm.r{animation:turn .32s linear infinite reverse}.mv.heli .leg{animation:step .2s linear infinite alternate}.mv.heli .leg.r{animation-direction:alternate-reverse}
+@keyframes hlB{0%,100%{transform:none}25%{transform:translate(-8%,-26%) rotate(-7deg)}50%{transform:translate(8%,-32%) rotate(7deg)}75%{transform:translate(-4%,-24%) rotate(-5deg)}}@keyframes turn{to{transform:rotate(360deg)}}
+.mv.head{animation:hdB 3.2s ease-in-out;transform-origin:50% 50%}.mv.head svg{animation:spin .5s linear infinite}.mv.head svg svg{animation:none}.mv.head .leg.l{animation:none;transform:rotate(38deg)}.mv.head .leg.r{animation:none;transform:rotate(-38deg)}.mv.head .arm.l{animation:none;transform:rotate(120deg)}.mv.head .arm.r{animation:none;transform:rotate(-120deg)}
+@keyframes hdB{0%,100%{transform:none}14%,86%{transform:rotate(180deg)}}
+.mv.worm{animation:wmB 3.2s ease-in-out}.mv.worm .arm.l,.mv.worm .arm.r{animation:wmA .53s ease-in-out infinite alternate}.mv.worm .leg{animation:wmL .53s ease-in-out infinite alternate}
+@keyframes wmB{0%,100%{transform:none}12%{transform:translate(-75%,-20%) rotate(90deg)}28%{transform:translate(-62%,-24%) rotate(74deg)}44%{transform:translate(-50%,-20%) rotate(102deg)}60%{transform:translate(-38%,-24%) rotate(74deg)}76%{transform:translate(-26%,-20%) rotate(102deg)}88%{transform:translate(-20%,-20%) rotate(88deg)}}@keyframes wmA{from{transform:rotate(150deg)}to{transform:rotate(195deg)}}@keyframes wmL{from{transform:rotate(-24deg)}to{transform:rotate(24deg)}}
+@media(prefers-reduced-motion:reduce){.mv,.arm,.leg,.ball,.beam,.mv svg,.mv .arm,.mv .leg{animation:none!important}.fig{transition:none}}
 body:has(.lobby) :is(header,main,footer){max-width:1800px}.lobby{width:100%}
 @media(min-width:1500px){.lobby{grid-template-columns:380px minmax(0,1fr);gap:36px}}
 @media(max-width:760px){body:has(.lobby) footer{background:#2e0711;padding:10px 0;z-index:12}}

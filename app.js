@@ -333,7 +333,7 @@ function host(saved) {
     if (ph === 'q') { G.ans = {}; G.res = null; end = Date.now() + sekund() * 1000; }
     autoAt = ph === 'cat' ? Date.now() + 6000 : G.auto && ph === 'rev' ? Date.now() + 11000 : G.auto && ph === 'pen' ? Date.now() + (G.pen.give ? 15000 : G.pen.x || G.pen.pan ? 12000 : 6000) : G.auto && ph === 'board' ? Date.now() + 30000 : 0;
     save(); draw(); cast(); played = 0;
-    if (ph === 'rev' && Q().snd) setTimeout(() => G.phase === 'rev' && Music.riddle(Q().snd, true), 900); else if (ph !== 'q') Music.hush(false);
+    if (ph === 'rev' && Q().snd) setTimeout(() => G.phase === 'rev' && Music.riddle(Q().snd, true), 900); else if (ph !== 'q') Music.hush(ph === 'vyz' && VYZVY[G.vz?.k]?.[0] === 'Dvě vteřiny'); // výtahová hudba nesmí rušit písničky z mobilu
     if (ph === 'end') Music.win();
   }
   function nextStep() {
@@ -402,8 +402,8 @@ function host(saved) {
       }
     } else if (G.phase === 'vyz') {
       const v = G.vz, [n, x, best, jak] = VYZVY[v.k];
-      b = v.st < 2 ? `<main class="pen vyz"><div class="sign ${v.st ? 'blik' : ''}">Výzva</div><h2>${n}</h2><div class="zad">${x}</div><p class="jak">${jak}</p>${v.st ? `<div class="big" id="vs">${vyzS(v.k)}</div>` : `<p>Máte ${vyzS(v.k)} vteřin. Čas pustí quiz master, pak vybere tři nejlepší.</p>`}</main>`
-        : `<main class="pen vyz"><div class="sign">${n}</div><h2>Kdo byl nejlepší?</h2><p>${best} Klikej v pořadí od prvního: ${VYZ_BODY.join(', ')} bodů.</p><div class="vote vybrat">${G.players.map(p => { const k = v.top.indexOf(p.i); return `<button data-b="${p.i}" class="${k >= 0 ? 'sel' : ''}">${av(p.c)}${esc(p.n)}${k >= 0 ? `<em>${k + 1}.</em>` : ''}</button>`; }).join('')}</div></main>`;
+      b = v.st < 2 ? `<main class="pen vyz"><div class="sign ${v.st ? 'blik' : ''}">Výzva</div><h2>${n}</h2><div class="zad">${x}</div><p class="jak">${jak}</p>${vyzTrest(v.k, G.drink) ? `<p class="lokq">${vyzTrest(v.k, G.drink)}</p>` : ''}${v.st ? `<div class="big" id="vs">${vyzS(v.k)}</div>` : `<p>Máte ${vyzS(v.k)} vteřin. Až čas skončí, quiz master tady klikne na tři nejlepší: ${VYZ_BODY.join(', ')} bodů.</p>`}</main>`
+        : `<main class="pen vyz"><div class="sign">${n}</div><h2>Kdo byl nejlepší?</h2><p>${best} Klikej v pořadí od prvního: ${VYZ_BODY.join(', ')} bodů.${vyzTrest(v.k, G.drink) ? ` <b>${vyzTrest(v.k, G.drink)}</b>` : ''}</p><div class="vote vybrat">${G.players.map(p => { const k = v.top.indexOf(p.i); return `<button data-b="${p.i}" class="${k >= 0 ? 'sel' : ''}">${av(p.c)}${esc(p.n)}${k >= 0 ? `<em>${k + 1}.</em>` : ''}</button>`; }).join('')}</div></main>`;
       if (!v.st) extra = '<button class="ghost" id="skip">Přeskočit výzvu</button>';
     } else if (G.phase === 'board') b = `<main><div class="lobby"><div class="rank"><h2>Kdo vede</h2>${boardHTML(G.players, '-', G.drink === 'off' ? 10 : 8)}${G.drink !== 'off' && G.players.length > 1 ? `<p><b>${esc(sorted(G.players)[0].n)}</b> vymýšlí pravidlo na další kolo.</p>` : ''}<p id="nx"></p></div>${stageHTML.replace('id="stage"', `id="stage" data-mid="Mezipatro ${q.c + 1}"`)}</div></main>`;
     else { const s = sorted(G.players); b = `<main><h2 style="font-size:clamp(34px,6vw,70px);text-align:center;color:var(--brass)">Střecha! Vyhrává ${esc(s[0]?.n || 'nikdo')}</h2>${podium(G.players)}${s.length > 3 ? boardHTML(G.players) : ''}</main>`; extra = `<button class="btn" id="again">Nová hra se stejnou partou</button><button class="ghost" id="bye">Konec</button>`; }
@@ -528,7 +528,7 @@ function player(room) {
       const right = q.t === 'abcd' ? `${L[q.ok]}: ${q.a[q.ok]}` : q.t === 'tip' ? `${nf(q.ans)} ${q.unit}` : S.res.top.map(i => S.ps.find(x => x.i === i)?.n).filter(Boolean).join(', ') || 'Nikdo';
       b = `<main class="res">${q.foto ? imgHTML(tvFoto(), true) : ''}<h2>${t}</h2><div class="gain">+${g}</div><p>${q.t === 'soud' ? 'Odsouzen' : 'Správně je'}: <b>${esc(right)}</b></p><p class="why">${esc(q.why)}</p>${S.res.pij?.includes(me.i) ? `<p class="hit">Piješ ${sips(Math.min(5, S.res.votes))}</p>` : ''}<p class="soft">Jsi na ${rank}. místě z ${S.ps.length}.</p></main>`;
     } else if (S.ph === 'pen' && S.pen) b = penHTML(p);
-    else if (S.ph === 'vyz' && S.vz) b = `<main class="res"><div class="sign">Výzva</div><h2>${VYZVY[S.vz.k][0]}</h2>${S.vz.st < 2 ? `<p class="hit">${VYZVY[S.vz.k][1]}</p><p class="jak">${VYZVY[S.vz.k][3]}</p>${S.vz.st ? '<div class="big" id="vs"></div>' : '<p class="soft">Připrav se. Čas pustí quiz master.</p>'}` : '<p>Quiz master vybírá tři nejlepší. Teď je ideální chvíle na úplatek.</p>'}</main>`;
+    else if (S.ph === 'vyz' && S.vz) b = `<main class="res"><div class="sign">Výzva</div><h2>${VYZVY[S.vz.k][0]}</h2>${S.vz.st < 2 ? `<p class="hit">${VYZVY[S.vz.k][1]}</p><p class="jak">${VYZVY[S.vz.k][3]}</p>${vyzTrest(S.vz.k, S.dr) ? `<p class="lokq">${vyzTrest(S.vz.k, S.dr)}</p>` : ''}${S.vz.st ? '<div class="big" id="vs"></div>' : '<p class="soft">Připrav se. Čas pustí quiz master.</p>'}` : '<p>Quiz master vybírá tři nejlepší. Teď je ideální chvíle na úplatek.</p>'}</main>`;
     else if (S.ph === 'board') {
       const o = sorted(S.ps), rank = o.findIndex(x => x.s === p.s) + 1, up = o.filter(x => x.s > p.s).pop();
       b = `<main class="res wait"><div class="solo"><span class="mv d0">${figure(p.c)}</span></div><h2>${rank}. místo z ${o.length}</h2><p>${up ? `Před tebou je ${esc(up.n)}, chybí ti ${up.s - p.s} b.` : 'Vedeš. Dej to všem pořádně sežrat.'}</p>${S.vz?.top.includes(me.i) ? `<p class="hit">+${VYZ_BODY[S.vz.top.indexOf(me.i)]} za výzvu</p>` : ''}${emoHTML}${!up && o[0].i === me.i && S.dr !== 'off' && o.length > 1 ? '<p><b>Vymysli pravidlo na další kolo a řekni ho nahlas.</b></p>' : ''}<p class="soft">Přestávka na parketu. Tancuj, uvidí to všichni na televizi.</p></main>`;

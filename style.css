@@ -343,3 +343,7 @@ body:has(.popis) .crew{height:clamp(360px,calc(100vh - 252px),760px)}
 :root .phone .res .foto{grid-column:1;grid-row:1/9;align-self:center;justify-self:center;margin:5px}
 :root .phone .res .foto img{height:56vh;width:auto}
 }
+
+.vyz .lokq,.res .lokq{margin:0 auto;align-self:center;padding:8px 20px;font-size:clamp(18px,2vw,32px)}
+
+:root .vyz .lokq,:root .res .lokq{color:#101a42;text-shadow:none}

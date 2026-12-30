@@ -28,6 +28,7 @@ const VYZVY = [
   ['Reportér', 'Komentujte jako sportovní přenos, co dělá člověk vedle vás.', 'Odměň tři nejlepší komentátory.', 'Mluví všichni naráz, čím víc nadšení, tím líp.'],
   ['Tichý smích', 'Smějte se co nejvíc, ale bez jediného zvuku.', 'Odměň tři nejlepší výkony.', 'Kdo vydá zvuk, končí.'],
 ];
+const vyzTrest = () => '';
 const VYZ_PO = ['Reportér']; // ukázce stačí jedna výzva
 RIDDLES.x = { beat: .32, sec: 3, notes: [[72, 1], [76, 1], [79, 2], [72, 1], [76, 1], [79, 2], [76, 1], [76, 1], [74, 1], [76, 1], [77, 1], [74, 2], [76, 1], [76, 1], [74, 1], [76, 1], [77, 1], [74, 2], [76, 1], [74, 1], [72, 3]] };
 

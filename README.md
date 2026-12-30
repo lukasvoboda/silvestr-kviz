@@ -6,5 +6,5 @@ Silvestrovský kvíz pro až 24 hráčů. Statická stránka bez serveru a bez A
 - **Úprava otázek:** `questions.js`. **Postavy:** `characters.js`.
 - **Spojení telefonů:** veřejné MQTT servery (EMQX, HiveMQ, Mosquitto). Stačí, když funguje jeden z nich. Procházejí přes ně jen nicky, postavy, odpovědi a body a neukládají se tam.
 - Obrazovka moderátora počítá body, takže musí zůstat otevřená. Po obnovení stránky nabídne pokračování.
-- Knihovny ve složce `vendor`: mqtt.js (MIT), qrcode-generator (MIT), písma Limelight a Outfit (OFL).
+- Knihovny ve složce `vendor`: mqtt.js (MIT), qrcode-generator (MIT), písma Unbounded a Outfit (OFL).
 - Po každé změně zvyš číslo `?v=` v `index.html`, ať telefony nedrží starou verzi.

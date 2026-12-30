@@ -19,7 +19,7 @@ function boardHTML(ps, mine, limit = 99) {
     `<li class="${p.i === mine ? 'mine' : ''}"><u>${s.findIndex(x => x.s === p.s) + 1}</u>${av(p.c)}<span>${esc(p.n)}<small>${esc(chName(p.c))}</small></span><b class="pts">${p.s}</b></li>`).join('')}</ol>`;
 }
 const podium = ps => { const s = sorted(ps); return `<div class="pod">${[1, 0, 2].map(i => s[i] ? `<div>${av(s[i].c)}${esc(s[i].n)}<p>${i + 1}<small>${s[i].s} b.</small></p></div>` : '<div></div>').join('')}</div>`; };
-function confetti() { for (let i = 0; i < 36; i++) { const e = document.createElement('i'); e.className = 'confetti'; e.style.cssText = `left:${Math.random() * 100}%;background:${['#f0c75e', '#e2483d', '#2f7dd1', '#fff3dc'][i % 4]};animation-duration:${3 + Math.random() * 4}s;animation-delay:-${Math.random() * 6}s`; app.append(e); } }
+function confetti() { for (let i = 0; i < 36; i++) { const e = document.createElement('i'); e.className = 'confetti'; e.style.cssText = `left:${Math.random() * 100}%;background:${['#ffcf56', '#ff5f6d', '#2fc4c0', '#fff6e2'][i % 4]};animation-duration:${3 + Math.random() * 4}s;animation-delay:-${Math.random() * 6}s`; app.append(e); } }
 function doors(fn) { const d = $('#doors'); d.classList.add('shut'); setTimeout(() => { fn(); d.classList.remove('shut'); }, 600); }
 let wl; const awake = async () => { try { wl = await navigator.wakeLock.request('screen'); } catch {} };
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && wl) awake(); });

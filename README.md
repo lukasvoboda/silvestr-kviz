@@ -9,3 +9,11 @@ Silvestrovský kvíz pro až 24 hráčů. Statická stránka bez serveru a bez A
 - Knihovny ve složce `vendor`: mqtt.js (MIT), qrcode-generator (MIT), písma Unbounded a Outfit (OFL).
 - Po každé změně zvyš číslo `?v=` v `index.html`, ať telefony nedrží starou verzi.
 - **Ukázka:** složka `ukazka`, vlastní otázky v `ukazka/otazky.js`, vysvětlivky a cviční hráči. Zbytek sdílí s ostrou hrou; `?v=` zvyš i v `ukazka/index.html`.
+
+## Tresty
+
+Po každé tipovačce pije ten, kdo byl nejvíc vedle. U ostatních otázek přijde výtahová kontrola po 2 až 4 otázkách a přednost má nejpomalejší hráč. Poslední v žebříčku platí na konci každého kola kromě posledního. Pravidla jsou v `makePen` v app.js, texty v tresty.js.
+
+## Zkouška fotek
+
+Složka `fotky/` pustí jen kolo s fotkami party.

@@ -129,9 +129,9 @@ const CATS = [
       { t: 'soud', q: 'Kdo by o půlnoci nejspíš napsal svojí ex nebo svému ex?', why: 'Trest: telefon jde na pět minut do úschovy souseda po levici.' },
       { t: 'soud', q: 'Čí historii vyhledávání by nikdo z nás nechtěl vidět?', why: 'Trest: přečte nahlas poslední věc, kterou hledal. Nebo si dá panáka, třeba kofoly.' },
       { t: 'soud', q: 'Kdo by nejspíš vyzvedl ze školky cizí dítě a svoje tam nechal?', why: 'Trest: do deseti vteřin vyjmenuje všechny hráče. Koho zapomene, tomu dluží přípitek.' },
-      { t: 'soud', q: 'Kdo by v Love Islandu vypadl první, ale udělal by největší drama?', why: 'Trest: vyznání lásky člověku po pravici, minimálně dvě věty.' },
-      { t: 'soud', q: 'Kdo bude dneska potřebovat pomoct do postele, protože nevyjde schody?', why: 'Trest: vybere si nosiče, dokud ještě mluví srozumitelně.' },
-      { t: 'soud', q: 'Kdo poruší novoroční předsevzetí ještě před obědem?', why: 'Trest: vyhlásí předsevzetí a všichni si ho zapamatují.' },
+      { t: 'soud', q: 'Kdo by v Love Islandu vypadl první, ale udělal by největší drama?', why: 'Vila by na ten odchod vzpomínala ještě tři série.' },
+      { t: 'soud', q: 'Kdo bude dneska potřebovat pomoct do postele, protože nevyjde schody?', why: 'Výtah v domě nemáme. Ironie večera.' },
+      { t: 'soud', q: 'Kdo poruší novoroční předsevzetí ještě před obědem?', why: 'Podle statistik máš ještě pár hodin čas. Podle nás ne.' },
     ],
   },
 ];

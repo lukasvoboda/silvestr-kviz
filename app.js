@@ -280,7 +280,8 @@ function host(saved) {
     }
     if (k !== 'vedle') G.np = G.qi + 2 + Math.floor(Math.random() * 3); G.pk = k;
     const bez = G.drink === 'bez', P = { k, who, give, r: 0, n: k === 'sprt' && bez ? 1 : PEN[k][2] };
-    if (bez || k === 'patro' || (k !== 'vedle' && who.length === 1 && Math.random() < .5)) {
+    if (!bez && k === 'patro') { const c = G.pan || (G.pan = {}), i = who[0]; if ((c[i] || 0) < PANAKU) { c[i] = (c[i] || 0) + 1; P.pan = 1; } } // panák za poslední místo
+    if (bez || (k !== 'vedle' && k !== 'patro' && who.length === 1 && Math.random() < .5)) {
       if (who.length > 1) P.x = pick(GROUP);
       else {
         const all = TASKS.map((_, i) => i).filter(i => !(bez && TASKS[i].p)); let free = all.filter(i => !(G.used || []).includes(i));
@@ -316,7 +317,7 @@ function host(saved) {
   function go(ph) {
     G.phase = ph; end = 0;
     if (ph === 'q') { G.ans = {}; G.res = null; end = Date.now() + SECS[Q().t] * 1000; }
-    autoAt = ph === 'cat' ? Date.now() + 6000 : G.auto && ph === 'rev' ? Date.now() + 11000 : G.auto && ph === 'pen' ? Date.now() + (G.pen.give ? 15000 : G.pen.x ? 12000 : 6000) : G.auto && ph === 'board' ? Date.now() + 30000 : 0;
+    autoAt = ph === 'cat' ? Date.now() + 6000 : G.auto && ph === 'rev' ? Date.now() + 11000 : G.auto && ph === 'pen' ? Date.now() + (G.pen.give ? 15000 : G.pen.x || G.pen.pan ? 12000 : 6000) : G.auto && ph === 'board' ? Date.now() + 30000 : 0;
     save(); draw(); cast(); played = 0;
     if (ph === 'rev' && Q().snd) setTimeout(() => G.phase === 'rev' && Music.riddle(Q().snd, true), 900); else if (ph !== 'q') Music.hush(false);
     if (ph === 'end') Music.win();
@@ -381,7 +382,7 @@ function host(saved) {
       if (!P.r) b = `<main class="pen"><div class="sign blik">Výtahová kontrola</div><div class="pf"><div class="spin">${figure(pick(G.players).c)}</div></div><h2>Kdo to schytá?</h2></main>`;
       else {
         const show = who.length ? who : [g];
-        const t = !who.length ? P.x ? 'Vybírá, komu dá úkol' : `Rozdává ${sips(P.n)}` : P.x ? P.x : P.cnt ? who.map((p, i) => `${esc(p.n)}: ${sips(P.cnt[i])}`).join(', ') : `${who.length > 1 ? 'Každý' : esc(who[0].n)} pije ${sips(P.n)}`;
+        const t = !who.length ? P.x ? 'Vybírá, komu dá úkol' : `Rozdává ${sips(P.n)}` : P.x ? P.x : P.cnt ? who.map((p, i) => `${esc(p.n)}: ${sips(P.cnt[i])}`).join(', ') : `${who.length > 1 ? 'Každý' : esc(who[0].n)} pije ${P.pan ? 'panáka' : sips(P.n)}`;
         const why = !g ? PEN[P.k][1] : who.length ? `Rozhodl o tom Šprt: ${esc(g.n)}.` : `${PEN[P.k][1]} Oběť vybírá na telefonu.`;
         b = `<main class="pen"><div class="sign">${PEN[P.k][0]}</div><div class="pf">${show.length > 6 ? `<div class="many">${show.map(p => av(p.c)).join('')}</div>` : show.map(p => `<div><span class="mv ${who.length ? P.mv || 'd0' : 'dance'}">${figure(p.c)}</span><b>${esc(p.n)}</b></div>`).join('')}</div><h2>${t}</h2><p>${why}</p></main>`;
       }
@@ -411,7 +412,7 @@ function host(saved) {
       playing = true; dock();
       const f = document.createElement('iframe'); f.name = 'hra-' + G.room; f.srcdoc = PAGE; f.title = 'Hra'; document.body.append(f);
     };
-    if ($('#again')) $('#again').onclick = () => { G.players.forEach(p => { p.s = 0; p.st = 0; }); G.pen = null; G.vz = null; G.last = []; G.np = UK ? 0 : 2; G.pk = ''; G.qi = 0; G.ans = {}; G.res = null; go('lobby'); };
+    if ($('#again')) $('#again').onclick = () => { G.players.forEach(p => { p.s = 0; p.st = 0; }); G.pen = null; G.vz = null; G.last = []; G.pan = {}; G.np = UK ? 0 : 2; G.pk = ''; G.qi = 0; G.ans = {}; G.res = null; go('lobby'); };
     if ($('#bye')) $('#bye').onclick = () => { store.del('sk-host'); location.hash = ''; location.reload(); };
   }
   setInterval(() => {
@@ -548,7 +549,7 @@ function player(room) {
     if (!P.r) return '<main class="res"><div class="sign blik">Výtahová kontrola</div><h2>Kdo to schytá?</h2><p>Koukej na televizi.</p></main>';
     if (P.give === me.i && !P.who.length) return `<main class="q"><h2>${P.x ? 'Komu dáš úkol?' : `Rozdej ${sips(P.n)}`}</h2><p class="why">${out ? 'Posílám…' : P.x ? esc(P.x) : `Klepni na oběť. Zbývá ${P.n - picks.length}, jeden člověk může schytat i víc.`}</p>${grid([])}</main>`;
     if (at < 0) return `<main class="res"><h2>${P.give === me.i ? 'Rozdáno' : 'Jsi v suchu'}</h2><p>${P.who.length ? `Schytává to: <b>${P.who.map(nm).join(', ')}</b>` : `<b>${nm(P.give)}</b> právě vybírá oběť.`}</p></main>`;
-    return `<main class="res"><div class="sign">${PEN[P.k][0]}</div><h2>Schytáváš to ty</h2><p class="hit">${P.x ? esc(P.x) : `Piješ ${sips(P.cnt ? P.cnt[at] : P.n)}`}</p></main>`;
+    return `<main class="res"><div class="sign">${PEN[P.k][0]}</div><h2>Schytáváš to ty</h2><p class="hit">${P.x ? esc(P.x) : `Piješ ${P.pan ? 'panáka' : sips(P.cnt ? P.cnt[at] : P.n)}`}</p></main>`;
   }
   function joinForm() {
     const y = scrollY, used = S.ps.map(x => x.c), old = $('#nick'), foc = old && document.activeElement === old, sel = foc && old.selectionStart;

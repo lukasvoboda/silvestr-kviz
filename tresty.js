@@ -1,6 +1,7 @@
 // Picí režim. Texty jdou volně měnit.
-const MODES = { pit: 'loky a úkoly', bez: 'jen úkoly', off: 'vypnuté' };
+const MODES = { pit: 'loky a úkoly', bez: 'bez alkoholu', off: 'vypnuté' };
 const sips = n => `${n} ${n === 1 ? 'lok' : n < 5 ? 'loky' : 'loků'}`;
+const PANAKU = 2; // kolik panáků nejvýš dostane za hru jeden člověk, pak už jen loky
 // kdo to schytal: [nadpis, vysvětlení, počet loků]
 const PEN = {
   snek: ['Šnek', 'Nejpomalejší prst ve výtahu.', 2],
@@ -12,16 +13,13 @@ const PEN = {
   vsichni: ['Přetížení', 'Většina to zkazila, tak to odnesou všichni.', 1],
   patro: ['Poslední patro', 'Za poslední místo v žebříčku se platí.', 2],
 };
-// p: jen s pitím, b: jiné znění bez alkoholu, mv: panáček to na televizi předvádí
+// úkoly vybral Lukáš; p: jen s pitím, b: jiné znění bez alkoholu
 const TASKS = [
   { x: 'Napij se bez rukou.', p: 1 },
   { x: 'Vyber si parťáka. Do konce kola pije s tebou.', p: 1 },
   { x: 'Přečti nahlas svoji poslední odeslanou zprávu, nebo pij dvakrát.', b: 'Přečti nahlas svoji poslední odeslanou zprávu.' },
   { x: 'Do konce kola nesmíš říct „ne“. Kdo tě nachytá, rozdává lok.', b: 'Do konce kola nesmíš říct „ne“. Kdo tě nachytá, vymyslí ti úkol.' },
-  { x: 'Zatanči naživo floss. Panáček ti ukáže, jak na to.', mv: 'floss' },
-  { x: 'Zatanči naživo kazačok. Aspoň tři výkopy.', mv: 'kazak' },
-  { x: 'Tancuj deset vteřin jako robot.', mv: 'robot' },
-  { x: 'Předveď griddy přes celou místnost.', mv: 'griddy' },
+  { x: 'Zavolej někomu, kdo tu není, a s vážnou tváří mu popřej šťastný rok 2025.' },
   { x: 'Shrň svůj rok 2026 třemi slovy.' },
   { x: 'Prones přípitek na člověka po své levici. Musí se u něj aspoň jeden host dojmout.' },
   { x: 'Řekni předsevzetí, které určitě nedodržíš.' },

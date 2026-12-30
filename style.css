@@ -199,3 +199,10 @@ body:has(.lobby) :is(header,main,footer){max-width:1800px}.lobby{width:100%}
 .pause h2{font-size:clamp(34px,6vw,52px);color:var(--brass)}.pause button{width:100%}
 .ghost.hot{background:#b3261e;border-color:#ff9c8f;color:#fff}
 @media(max-width:760px){header .tools{flex-wrap:wrap;justify-content:flex-end}.dock span{display:none}.dock button{padding-inline:14px}}
+
+/* mezipatro */
+.rank{display:flex;flex-direction:column;gap:10px;min-width:0}.rank h2{font-size:clamp(30px,3.4vw,54px);color:var(--brass)}
+.rank .board,.rank .board.two{display:flex!important;flex-direction:column;gap:4px}.rank .board li{padding:4px 10px;font-size:clamp(15px,1.3vw,21px)}.rank .board .av{width:clamp(28px,4.4vh,44px)}.rank .board small{display:none}
+.rank #nx{font-weight:700;margin:0}.rank .soft{margin:0}
+.crown{position:absolute;left:50%;top:clamp(17px,calc(var(--w) * .17),26px);width:36%;transform:translateX(-50%) rotate(-6deg);z-index:2;animation:bob .92s ease-in-out infinite}
+.crew.mid .fig{cursor:default}

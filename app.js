@@ -1,0 +1,261 @@
+'use strict';
+const PAGE = '<!DOCTYPE html>' + document.documentElement.outerHTML; // čistá stránka pro hráče na stejném zařízení
+const $ = s => document.querySelector(s), app = $('#app');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }, del(k) { try { localStorage.removeItem(k); } catch {} } };
+const rnd = n => { const A = 'ABCDEFGHJKLMNPRSTUVXYZ', b = crypto.getRandomValues(new Uint8Array(n)); return [...b].map(x => A[x % A.length]).join(''); };
+const nf = v => Number(v).toLocaleString('cs-CZ', { maximumFractionDigits: 2 });
+const av = id => `<span class="av">${face(id)}</span>`;
+const chName = id => (CHAR[id] || { n: '' }).n;
+const L = 'ABCD', MAX = CHARS.length;
+const ROOM = 'SILVESTR26-QJXV'; // jedna jediná hra, žádné kódy
+const floors = ci => `<div class="floors" aria-label="Patro ${ci + 1} z ${CATS.length}">${CATS.map((_, i) => `<b class="${i === ci ? 'on' : i < ci ? 'done' : ''}">${i + 1}</b>`).join('')}</div>`;
+const pl = (n, a, b, c) => n === 1 ? a : n > 1 && n < 5 ? b : c;
+const sorted = ps => [...ps].sort((a, b) => b.s - a.s || a.n.localeCompare(b.n, 'cs'));
+function boardHTML(ps, mine, limit = 99) {
+  const s = sorted(ps), two = s.length > 8;
+  return `<ol class="board ${two ? 'two' : ''}" ${two && !mine ? `style="grid-template-rows:repeat(${Math.ceil(s.length / 2)},auto)"` : ''}>${s.map((p, i) => [p, i]).filter(([p, i]) => i < limit || p.i === mine).map(([p, i]) =>
+    `<li class="${p.i === mine ? 'mine' : ''}"><u>${s.findIndex(x => x.s === p.s) + 1}</u>${av(p.c)}<span>${esc(p.n)}<small>${esc(chName(p.c))}</small></span><b class="pts">${p.s}</b></li>`).join('')}</ol>`;
+}
+const podium = ps => { const s = sorted(ps); return `<div class="pod">${[1, 0, 2].map(i => s[i] ? `<div>${av(s[i].c)}${esc(s[i].n)}<p>${i + 1}<small>${s[i].s} b.</small></p></div>` : '<div></div>').join('')}</div>`; };
+function confetti() { for (let i = 0; i < 36; i++) { const e = document.createElement('i'); e.className = 'confetti'; e.style.cssText = `left:${Math.random() * 100}%;background:${['#f0c75e', '#e2483d', '#2f7dd1', '#fff3dc'][i % 4]};animation-duration:${3 + Math.random() * 4}s;animation-delay:-${Math.random() * 6}s`; app.append(e); } }
+function doors(fn) { const d = $('#doors'); d.classList.add('shut'); setTimeout(() => { fn(); d.classList.remove('shut'); }, 600); }
+let wl; const awake = async () => { try { wl = await navigator.wakeLock.request('screen'); } catch {} };
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && wl) awake(); });
+
+/* ---------- úvod ---------- */
+function home(msg) {
+  document.body.className = 'wide';
+  const old = store.get('sk-host'), can = old && Date.now() - old.at < 864e5 && old.phase !== 'end';
+  app.innerHTML = `<main class="home"><h1>Výtah do roku 2027</h1><div class="sign">${CATS.length} pater ▲</div>
+  <div class="lift">${['trump', 'noskova', 'babis', 'jimothy', 'swift', 'haaland', 'pavel', 'badbunny'].map(av).join('')}<i class="dr"></i><i class="dr"></i></div>
+  <p>${msg ? esc(msg) : 'Silvestrovský kvíz pro celou partu. Každý hraje na svém telefonu.'}</p>
+  <button class="btn" id="jo">Nastoupit do hry</button>
+  <div class="row" style="justify-content:center">${can ? '<button class="ghost" id="old">Pokračovat v rozehrané hře</button>' : ''}<button class="ghost" id="new">Spustit hru na televizi</button></div></main>`;
+  $('#jo').onclick = () => { try { history.replaceState(null, '', '#hra'); } catch {} player(ROOM); };
+  $('#new').onclick = () => { Music.start(); host(null); };
+  if (can) $('#old').onclick = () => { Music.start(); host(old); };
+}
+
+/* ---------- moderátor: jediný, kdo počítá body ---------- */
+function host(saved) {
+  document.body.className = 'wide'; awake();
+  const G = saved || { id: rnd(8), phase: 'lobby', qi: 0, players: [], ans: {}, res: null, auto: true };
+  let end = 0, playing = false, busy = false, autoAt = 0, lastTick = 0, seen = {}, gone = G.gone || (G.gone = []);
+  if (saved && G.phase === 'q') end = Date.now() + SECS[QS[G.qi].t] * 1000; // po obnovení stránky otázka běží znovu
+  const Q = () => QS[G.qi];
+  const save = () => { G.at = Date.now(); store.set('sk-host', G); };
+  const online = p => Date.now() - (seen[p.i] || 0) < 14000;
+  const pub = () => ({ g: G.id, v: Date.now(), ph: G.phase, qi: G.qi, left: Math.max(0, end - Date.now()), got: Object.keys(G.ans), res: G.res, gone, ps: G.players.map(({ i, n, c, s }) => ({ i, n, c, s })) });
+  const cast = () => Net.send('s', pub());
+
+  Net.join(ROOM, 'p', m => {
+    if (typeof m.i !== 'string' || !/^[A-Z]{6}$/.test(m.i) || typeof m.k !== 'string' || gone.includes(m.i)) return;
+    let p = G.players.find(x => x.i === m.i);
+    if (p && p.k !== m.k) return;
+    if (!p) {
+      if (m.t !== 'join' || G.phase === 'end' || G.players.length >= MAX || !Object.hasOwn(CHAR, m.c) || G.players.some(x => x.c === m.c)) return;
+      let n = String(m.n || '').replace(/\s+/g, ' ').trim().slice(0, 16) || 'Bezejmenný';
+      for (let j = 2, b = n; G.players.some(x => x.n.toLowerCase() === n.toLowerCase()); j++) n = `${b} ${j}`;
+      p = { i: m.i, k: m.k.slice(0, 20), n, c: m.c, s: 0, st: 0 };
+      G.players.push(p); seen[p.i] = Date.now(); save(); cast();
+      if (G.phase === 'lobby') { Music.ding(); draw(); }
+      return;
+    }
+    seen[p.i] = Date.now();
+    if (m.t === 'ans' && G.phase === 'q' && m.q === G.qi && !G.ans[p.i] && Date.now() < end + 1500) {
+      const q = Q(), v = m.v;
+      if (q.t === 'abcd' ? !(Number.isInteger(v) && v >= 0 && v < 4) : q.t === 'tip' ? !(typeof v === 'number' && v >= q.min && v <= q.max) : !G.players.some(x => x.i === v)) return;
+      G.ans[p.i] = { v, l: Math.max(0, end - Date.now()) / (SECS[q.t] * 1000) };
+      save(); cast(); count();
+      if (G.players.every(x => G.ans[x.i] || !online(x))) setTimeout(() => G.phase === 'q' && m.q === G.qi && reveal(), 700);
+    }
+  }, linkInfo);
+
+  function reveal() {
+    const q = Q(), g = {}, r = { g }, A = Object.entries(G.ans);
+    if (q.t === 'abcd') r.d = [0, 1, 2, 3].map(i => A.filter(([, a]) => a.v === i).length);
+    if (q.t === 'soud') {
+      const c = {}; A.forEach(([, a]) => c[a.v] = (c[a.v] || 0) + 1);
+      const m = Math.max(0, ...Object.values(c));
+      r.top = m ? Object.keys(c).filter(k => c[k] === m) : []; r.votes = m;
+    }
+    for (const p of G.players) {
+      const a = G.ans[p.i]; let x = 0;
+      if (q.t === 'abcd') {
+        if (a && a.v === q.ok) { x = Math.round(500 + 500 * Math.min(1, a.l)) + 50 * Math.min(4, p.st); p.st++; } else p.st = 0;
+      } else if (q.t === 'tip') { if (a) x = Math.round(1000 * Math.max(0, 1 - Math.abs(a.v - q.ans) / q.tol) ** 1.5); }
+      else { if (a && r.top.includes(a.v)) x += 600; if (r.top.includes(p.i)) x += 300; }
+      p.s += x; g[p.i] = x;
+    }
+    if (q.t === 'tip') r.near = A.filter(([i]) => G.players.some(p => p.i === i)).sort((x, y) => Math.abs(x[1].v - q.ans) - Math.abs(y[1].v - q.ans)).slice(0, 3).map(([i, a]) => [i, a.v]);
+    G.res = r; go('rev'); Music.ding();
+  }
+  function go(ph) {
+    G.phase = ph; end = 0;
+    if (ph === 'q') { G.ans = {}; G.res = null; end = Date.now() + SECS[Q().t] * 1000; }
+    autoAt = ph === 'cat' ? Date.now() + 6000 : G.auto && ph === 'rev' ? Date.now() + 11000 : G.auto && ph === 'board' ? Date.now() + 14000 : 0;
+    save(); draw(); cast();
+    if (ph === 'end') Music.win();
+  }
+  function nextStep() {
+    if (busy) return; autoAt = 0;
+    const ride = f => { busy = true; doors(() => { busy = false; f(); }); };
+    if (G.phase === 'lobby') return G.players.length && ride(() => { Music.ding(); go('cat'); });
+    if (G.phase === 'cat') return go('q');
+    if (G.phase === 'q') return reveal();
+    if (G.phase === 'rev') { if (Q().last) return go(G.qi === QS.length - 1 ? 'end' : 'board'); G.qi++; return go('q'); }
+    if (G.phase === 'board') return ride(() => { G.qi++; Music.ding(); go('cat'); });
+  }
+  const nextTxt = () => ({ lobby: 'Rozjet výtah', cat: 'Na otázku', q: 'Ukončit odpovídání', rev: Q().last ? 'Žebříček' : 'Další otázka', board: 'O patro výš' })[G.phase];
+  const find = i => G.players.find(p => p.i === i) || { n: '?', c: 'jimothy' };
+  function count() { const e = $('#cnt'); if (e) e.textContent = `Odpovědělo ${Object.keys(G.ans).length} z ${G.players.length}`; }
+
+  function draw() {
+    if (playing) { const b = $('#next'); if (G.phase === 'end') { playing = false; $('iframe')?.remove(); } else { b.textContent = nextTxt(); return; } }
+    const url = location.origin + location.pathname + location.search + '#hra', q = Q();
+    const head = `<header>${floors(G.phase === 'lobby' ? -1 : G.phase === 'end' ? CATS.length : q.c)}<div class="tools"><button class="ghost" id="mus">${Music.on ? 'Ztlumit hudbu' : 'Pustit hudbu'}</button></div></header>`;
+    let b = '', extra = '';
+    if (G.phase === 'lobby') {
+      const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
+      b = `<main><div class="lobby"><div class="qr">${qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true })}<strong>Nastupovat!</strong><small>Naskenuj telefonem, nebo otevři ${esc((location.host + location.pathname).replace(/index\.html$/, ''))}</small></div>
+      <div><h2 style="font-size:clamp(30px,5vw,58px)">${G.players.length ? `Ve výtahu ${pl(G.players.length, 'je', 'jsou', 'je')} ${G.players.length} ${pl(G.players.length, 'člověk', 'lidi', 'lidí')}` : 'Výtah čeká na první cestující'}</h2>
+      <div class="crew">${G.players.map(p => `<button data-i="${p.i}" title="Vyhodit z výtahu">${av(p.c)}${esc(p.n)}<small>${esc(chName(p.c))}</small></button>`).join('')}</div>
+      <label class="ck"><input type="checkbox" id="auto" ${G.auto ? 'checked' : ''}> Po odpovědích pokračovat automaticky</label>
+      <p class="soft" style="font-size:15px">Tahle obrazovka patří na televizi. ${G.players.length ? 'Kliknutím na hráče ho vyhodíš.' : 'Když televizi nemáš, můžeš hrát i na tomhle zařízení.'}</p></div></div></main>`;
+      extra = `<button class="ghost" id="play">Hrát i tady</button>`;
+    } else if (G.phase === 'cat') b = `<main class="cat"><div class="num">${q.c + 1}</div><h2>${esc(CATS[q.c].name)}</h2><p>${esc(CATS[q.c].sub)}</p></main>`;
+    else if (G.phase === 'q' || G.phase === 'rev') {
+      const R = G.phase === 'rev' && G.res; let mid = '';
+      if (q.t === 'abcd') mid = `<div class="ans">${q.a.map((a, i) => `<div class="${R ? i === q.ok ? 'yes' : 'no' : ''}"><b>${L[i]}</b>${esc(a)}${R ? `<em>${R.d[i]}×</em>` : ''}</div>`).join('')}</div>`;
+      else if (q.t === 'tip') mid = R ? `<div class="big">${nf(q.ans)} ${q.unit}</div><div class="near">${R.near.map(([i, v]) => `<div>${av(find(i).c)}${esc(find(i).n)}<small>${nf(v)} ${q.unit}</small></div>`).join('')}</div>` : `<div class="big">? ${q.unit}</div><p class="why">Nastav svůj tip na telefonu. Nejde o rychlost, jde o přesnost.</p>`;
+      else mid = R ? `<div class="near guilty">${R.top.slice(0, 4).map(i => `<div>${av(find(i).c)}${esc(find(i).n)}</div>`).join('') || '<p>Nikdo nehlasoval. Zbabělci.</p>'}</div>${R.top.length ? `<h3 style="text-align:center;font-size:clamp(24px,4vw,42px)">${R.top.length > 1 ? 'Odsouzeni společně' : 'Vinen z vůle lidu'}, ${R.votes} ${pl(R.votes, 'hlas', 'hlasy', 'hlasů')}</h3>` : ''}` : `<div class="near">${G.players.map(p => `<div style="max-width:84px;font-size:15px"><span class="av" style="width:64px">${face(p.c)}</span>${esc(p.n)}</div>`).join('')}</div>`;
+      b = `<main class="q"><div class="meta"><span>${esc(CATS[q.c].name)}, ${q.no} z ${q.of}</span>${R ? '' : `<span id="cnt"></span><span id="sec"></span>`}</div>${R ? '' : '<div class="bar"><i></i></div>'}<h2>${esc(q.q)}</h2>${mid}${R ? `<p class="why">${esc(q.why)}</p>` : ''}</main>`;
+    } else if (G.phase === 'board') b = `<main><h2 style="font-size:clamp(32px,5vw,60px);text-align:center">Mezipatro: kdo vede</h2>${boardHTML(G.players)}</main>`;
+    else { const s = sorted(G.players); b = `<main><h2 style="font-size:clamp(34px,6vw,70px);text-align:center;color:var(--brass)">Střecha! Vyhrává ${esc(s[0]?.n || 'nikdo')}</h2>${podium(G.players)}${s.length > 3 ? boardHTML(G.players) : ''}</main>`; extra = `<button class="btn" id="again">Nová hra se stejnou partou</button><button class="ghost" id="bye">Konec</button>`; }
+    app.innerHTML = head + b + `<footer>${nextTxt() ? `<button class="btn" id="next" ${G.phase === 'lobby' && !G.players.length ? 'disabled' : ''}>${nextTxt()}</button>` : ''}${extra}</footer>`;
+    count(); if (G.phase === 'end') confetti(); else scrollTo(0, 0);
+    $('#mus').onclick = e => { Music.start(); e.target.textContent = Music.toggle() ? 'Ztlumit hudbu' : 'Pustit hudbu'; };
+    if ($('#next')) $('#next').onclick = nextStep;
+    if ($('#auto')) $('#auto').onchange = e => { G.auto = e.target.checked; save(); };
+    app.querySelectorAll('.crew button').forEach(x => x.onclick = () => { gone.push(x.dataset.i); G.players = G.players.filter(p => p.i !== x.dataset.i); save(); draw(); cast(); });
+    if ($('#play')) $('#play').onclick = () => {
+      playing = true;
+      app.innerHTML = `<footer class="dock"><button class="btn" id="next">${nextTxt()}</button><button class="ghost" id="back">Zpět</button></footer>`;
+      const f = document.createElement('iframe'); f.name = 'hra'; f.srcdoc = PAGE; f.title = 'Hra'; document.body.append(f);
+      $('#next').onclick = nextStep;
+      $('#back').onclick = () => { playing = false; f.remove(); draw(); };
+    };
+    if ($('#again')) $('#again').onclick = () => { G.players.forEach(p => { p.s = 0; p.st = 0; }); G.qi = 0; G.ans = {}; G.res = null; go('lobby'); };
+    if ($('#bye')) $('#bye').onclick = () => { store.del('sk-host'); location.hash = ''; location.reload(); };
+  }
+  setInterval(() => {
+    const now = Date.now();
+    if (G.phase === 'q') {
+      paintTime(end - now, SECS[Q().t] * 1000);
+      const s = Math.ceil((end - now) / 1000);
+      if (s <= 5 && s > 0 && s !== lastTick) { lastTick = s; Music.tick(); }
+      if (now > end + 500) reveal(); // půl sekundy navíc pro pomalejší internet
+    } else if (autoAt && now > autoAt) nextStep();
+  }, 100);
+  setInterval(cast, 2000);
+  addEventListener('beforeunload', e => { if (G.phase !== 'lobby' && G.phase !== 'end') e.preventDefault(); });
+  draw();
+}
+function paintTime(left, total) {
+  const b = $('.bar'); if (!b) return;
+  b.firstChild.style.transform = `scaleX(${Math.max(0, Math.min(1, left / total))})`; b.classList.toggle('hot', left < 5000);
+  const s = $('#sec'); if (s) s.textContent = `${Math.max(0, Math.ceil(left / 1000))} s`;
+}
+function linkInfo() { const e = $('#link'); setTimeout(() => { const up = Net.up > 0; e.hidden = up; if (!up) e.textContent = self !== parent ? '' : 'Ostatní telefony se teď nemůžou připojit'; if (!e.textContent) e.hidden = true; }, up0() ? 0 : 5000); }
+const up0 = () => Net.up > 0;
+
+/* ---------- hráč ---------- */
+function player(room) {
+  document.body.className = 'phone';
+  const K = 'sk-p';
+  const me = store.get(K) || { i: rnd(6), k: rnd(12), n: store.get('sk-nick') || '', c: null, joined: false, g: '' };
+  let S = null, key = '', mine = {}, deadline = 0, lastSeen = 0, sending = false, note = '';
+  const put = d => Net.send('p', { i: me.i, k: me.k, ...d });
+  const mySelf = () => S?.ps.find(p => p.i === me.i);
+  const answer = v => { mine[S.qi] = v; if (navigator.vibrate) navigator.vibrate(30); put({ t: 'ans', q: S.qi, v }); render(true); };
+
+  Net.join(room, 's', m => {
+    if (typeof m.v !== 'number' || !Array.isArray(m.ps) || !QS[m.qi] || (S && m.g === S.g && m.v <= S.v) || (S && m.g !== S.g && Date.now() - lastSeen < 5000)) return;
+    if (me.g !== m.g) { me.g = m.g; me.joined = false; me.c = null; me.i = rnd(6); me.k = rnd(12); sending = false; mine = {}; } // nová hra, nástup od začátku
+    if (S && m.ph === 'lobby' && S.ph !== 'lobby') mine = {};
+    S = m; lastSeen = Date.now(); deadline = Date.now() + m.left;
+    if (S.gone?.includes(me.i)) { store.del(K); me.joined = false; sending = false; me.i = rnd(6); me.k = rnd(12); note = 'Moderátor tě vyhodil z výtahu. Můžeš to zkusit znovu.'; }
+    if (mySelf()) { if (!me.joined) { me.joined = true; store.set(K, me); awake(); } sending = false; }
+    else if (sending && S.ps.some(p => p.c === me.c)) { sending = false; me.c = null; note = 'Tuhle postavu ti někdo vyfoukl. Vyber si jinou.'; }
+    render();
+  }, linkInfo);
+
+  setInterval(() => {
+    if (!S) return;
+    if (sending || (me.joined && !mySelf())) put({ t: 'join', n: me.n, c: me.c });
+    else if (S.ph === 'q' && mine[S.qi] !== undefined && !S.got.includes(me.i)) put({ t: 'ans', q: S.qi, v: mine[S.qi] });
+  }, 1500);
+  setInterval(() => me.joined && put({ t: 'hi' }), 5000);
+  setInterval(() => {
+    if (S?.ph === 'q') paintTime(deadline - Date.now(), SECS[QS[S.qi].t] * 1000);
+    const e = $('#link'); if (S && (up0() || self !== parent)) { const lost = Date.now() - lastSeen > 9000; e.hidden = !lost; if (lost) e.textContent = 'Čekám na obrazovku moderátora'; }
+  }, 150);
+
+  function render(force) {
+    const p = mySelf();
+    const k = !S ? 'wait' : !p ? 'join' + S.ps.map(x => x.c) + sending + note : S.ph + S.qi + (S.ph === 'lobby' ? S.ps.length : '') + (S.ph === 'q' ? S.got.includes(me.i) : '');
+    if (k === key && !force) return;
+    const sameQ = S && p && S.ph === 'q' && $('#tipv'); key = k;
+    if (!S) { app.innerHTML = `<main class="home"><div class="sign">▲</div><h2 style="font-size:36px">Přivolávám výtah</h2><p class="soft">Jakmile se hra spustí na televizi, nastoupíš.</p></main>`; return; }
+    if (!p) return joinForm();
+    const q = QS[S.qi], done = mine[S.qi];
+    const head = `<header><div class="me">${av(p.c)}<span>${esc(p.n)}</span></div><span class="pts">${p.s} b.</span></header>`;
+    let b;
+    if (S.ph === 'lobby') b = `<main class="res"><span class="av" style="width:min(230px,58vw);border-width:6px">${face(p.c)}</span><h2>${esc(p.n)}</h2><p>Jedeš jako ${esc(chName(p.c))}: ${esc(CHAR[p.c].d)}.</p><p class="soft">Ve výtahu ${pl(S.ps.length, 'je', 'jsou', 'je')} ${S.ps.length}. Čekáme, až se rozjede.</p></main>`;
+    else if (S.ph === 'cat') b = `<main class="cat"><div class="num">${q.c + 1}</div><h2>${esc(CATS[q.c].name)}</h2><p>${esc(CATS[q.c].sub)}</p></main>`;
+    else if (S.ph === 'q') {
+      if (sameQ && done === undefined) return;
+      let mid, got = done !== undefined;
+      if (q.t === 'abcd') mid = `<div class="ans">${q.a.map((a, i) => `<button data-v="${i}" class="${got ? i === done ? 'sel' : 'no' : ''}" ${got ? 'disabled' : ''}><b>${L[i]}</b>${esc(a)}</button>`).join('')}</div>`;
+      else if (q.t === 'tip') { const v = got ? done : +(Math.round((q.min + q.max) / 2 / q.step) * q.step).toFixed(2); mid = `<div class="big"><span id="tipv">${nf(v)}</span> ${q.unit}</div>${got ? '' : `<div class="slide"><button id="mi" aria-label="Méně">−</button><input type="range" id="tip" aria-label="Tvůj tip" min="${q.min}" max="${q.max}" step="${q.step}" value="${v}"><button id="pl" aria-label="Více">+</button></div><button class="btn" id="ok">Potvrdit tip</button>`}`; }
+      else mid = `<div class="vote">${S.ps.map(x => `<button data-v="${x.i}" class="${done === x.i ? 'sel' : ''}" ${got ? 'disabled' : ''}>${av(x.c)}${esc(x.n)}</button>`).join('')}</div>`;
+      b = `<main class="q"><div class="meta"><span>${q.no} z ${q.of}</span><span id="sec"></span></div><div class="bar"><i></i></div><h2>${esc(q.q)}</h2>${mid}${got ? `<p class="soft" style="text-align:center">${S.got.includes(me.i) ? 'Zapsáno. Čekáme na ostatní.' : 'Odesílám…'}</p>` : ''}</main>`;
+    } else if (S.ph === 'rev' && S.res) {
+      const g = S.res.g[me.i] || 0, rank = sorted(S.ps).findIndex(x => x.s === p.s) + 1, guilty = S.res.top?.includes(me.i);
+      const t = guilty ? 'Vinen!' : done === undefined ? 'Zaspáno' : q.t === 'tip' ? g > 850 ? 'Přesná muška' : g > 400 ? 'Slušný odhad' : g ? 'Aspoň něco' : 'Úplně vedle' : g ? q.t === 'soud' ? 'S davem' : 'Správně!' : q.t === 'soud' ? 'V menšině' : 'Špatně';
+      const right = q.t === 'abcd' ? `${L[q.ok]}: ${q.a[q.ok]}` : q.t === 'tip' ? `${nf(q.ans)} ${q.unit}` : S.res.top.map(i => S.ps.find(x => x.i === i)?.n).filter(Boolean).join(', ') || 'Nikdo';
+      b = `<main class="res"><h2>${t}</h2><div class="gain">+${g}</div><p>${q.t === 'soud' ? 'Odsouzen' : 'Správně je'}: <b>${esc(right)}</b></p><p class="why">${esc(q.why)}</p><p class="soft">Jsi na ${rank}. místě z ${S.ps.length}.</p></main>`;
+    } else if (S.ph === 'board') b = `<main><h2 style="font-size:32px;text-align:center">Mezipatro</h2>${boardHTML(S.ps, me.i, 5)}</main>`;
+    else { const rank = sorted(S.ps).findIndex(x => x.s === p.s) + 1; b = `<main class="res"><span class="av" style="width:150px;border-width:5px">${face(p.c)}</span><h2>${rank === 1 ? 'Vyhráváš celý rok 2026!' : `Konec na ${rank}. místě`}</h2>${boardHTML(S.ps, me.i)}<p>Šťastný nový rok 2027!</p></main>`; }
+    app.innerHTML = head + b; if (!force) scrollTo(0, 0);
+    if (S.ph === 'end') confetti();
+    app.querySelectorAll('.ans button,.vote button').forEach(x => x.onclick = () => answer(q.t === 'abcd' ? +x.dataset.v : x.dataset.v));
+    const r = $('#tip');
+    if (r) {
+      const sh = () => $('#tipv').textContent = nf(r.value); r.oninput = sh;
+      $('#mi').onclick = () => { r.stepDown(); sh(); }; $('#pl').onclick = () => { r.stepUp(); sh(); };
+      $('#ok').onclick = () => answer(+r.value);
+    }
+  }
+  function joinForm() {
+    const y = scrollY, used = S.ps.map(x => x.c), old = $('#nick'), foc = old && document.activeElement === old, sel = foc && old.selectionStart;
+    if (old) me.n = old.value;
+    if (used.includes(me.c) && !sending) me.c = null;
+    if (S.ph === 'end' || S.ps.length >= MAX) { app.innerHTML = `<main class="home"><h2 style="font-size:36px">${S.ph === 'end' ? 'Tahle hra už skončila' : 'Výtah je plný'}</h2></main>`; return; }
+    app.innerHTML = `<main style="justify-content:start"><h2 style="font-size:34px">Kdo nastupuje?</h2><input type="text" id="nick" maxlength="16" placeholder="Tvůj nick" aria-label="Tvůj nick" autocomplete="off" value="${esc(me.n)}">
+    <p>${note ? esc(note) : 'Vyber si postavu roku 2026. Každou může mít jen jeden.'}</p>
+    <div class="pick">${CHARS.map(c => `<button type="button" data-c="${c.id}" aria-pressed="${c.id === me.c}" ${used.includes(c.id) ? 'disabled' : ''}>${av(c.id)}${esc(c.n)}</button>`).join('')}</div>
+    <div class="sticky"><button class="btn" id="in">Nastoupit</button></div></main>`;
+    const nick = $('#nick'), b = $('#in');
+    const ok = () => { b.disabled = sending || !me.c || !nick.value.trim(); b.textContent = sending ? 'Nastupuji…' : !nick.value.trim() ? 'Napiš svůj nick' : !me.c ? 'Vyber postavu' : `Nastoupit jako ${chName(me.c)}`; };
+    nick.oninput = () => { me.n = nick.value; ok(); };
+    app.querySelectorAll('.pick button').forEach(x => x.onclick = () => { me.c = x.dataset.c; app.querySelectorAll('.pick button').forEach(z => z.setAttribute('aria-pressed', z === x)); ok(); });
+    b.onclick = () => { me.n = nick.value.trim(); note = ''; sending = true; store.set('sk-nick', me.n); put({ t: 'join', n: me.n, c: me.c }); ok(); };
+    ok(); scrollTo(0, y); if (foc) { nick.focus(); nick.setSelectionRange(sel, sel); }
+  }
+  render();
+}
+
+addEventListener('hashchange', () => location.reload());
+if (location.hash === '#hra' || window.name === 'hra') player(ROOM); else home();

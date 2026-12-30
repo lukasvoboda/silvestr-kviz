@@ -91,7 +91,7 @@ let Fotky = UK ? UK.fotky : (store.get('sk-fotky') || []).map(f => ({ d: f.d, l:
 const MAXF = QS.filter(q => q.foto).length;
 function saveFotky() { try { localStorage.setItem('sk-fotky', JSON.stringify(Fotky)); return true; } catch { return false; } }
 // jména z názvu souboru: „Adam a Tom.jpg“, „adam_tom (1).jpg“, „AdamTom2.jpg“. Název sám se nikam neukládá.
-const PREZ = { luky: 'Lukáš', simi: 'Šimon', tomas: 'Tom', tomik: 'Tom', vitek: 'Víťa', tereza: 'Terka', terezka: 'Terka', anna: 'Anička', jakub: 'Kuba' };
+const PREZ = { luky: 'Lukáš', simi: 'Šimon', tomas: 'Tom', tomik: 'Tom', vitek: 'Víťa', tereza: 'Terka', terezka: 'Terka', anna: 'Anička', jakub: 'Kuba', michal: 'Míša', michaela: 'Míša' };
 const holy = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 function jmenaZ(nazev) {
   const t = holy(nazev).replace(/\.[^.]*$/, '').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z]+/);

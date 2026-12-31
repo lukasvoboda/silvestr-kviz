@@ -353,3 +353,4 @@ body:has(.popis) .crew{height:clamp(360px,calc(100vh - 252px),760px)}
 .dvoj span{display:flex;align-items:center;gap:8px;white-space:nowrap}.dvoj .av{width:clamp(30px,2.8vw,50px)}.dvoj i{font-style:normal;color:var(--brass)}
 :root .pen.vyz:has(.dvoj){gap:10px}:root .pen.vyz:has(.dvoj) .zad{font-size:clamp(22px,2.4vw,42px);max-width:none}:root .pen.vyz:has(.dvoj) h2{font-size:clamp(30px,3.8vw,64px)}:root .pen.vyz:has(.dvoj) .jak{max-width:none}
 .souper{font-size:24px!important}.souper b{color:var(--brass)}
+.ghost:disabled{opacity:.5;cursor:default}

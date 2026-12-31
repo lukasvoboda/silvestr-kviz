@@ -9,6 +9,18 @@ const rnd = n => { const A = 'ABCDEFGHJKLMNPRSTUVXYZ', b = crypto.getRandomValue
 const nf = v => Number(v).toLocaleString('cs-CZ', { maximumFractionDigits: 2 });
 const av = id => `<span class="av">${face(id)}</span>`;
 const chName = id => (CHAR[id] || { n: '' }).n;
+// hlášky do patra „Kdo to řekl?“: přijdou odkazem #kdo=…, uloží se jen v prohlížeči u televize a telefony je dostanou až s otázkou
+let kdoMsg = '';
+if (!UK && location.hash.startsWith('#kdo=')) {
+  try {
+    const d = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(location.hash.slice(5).replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))));
+    if (!Array.isArray(d) || !d.length || !d.every(x => typeof x[0] === 'string' && x[1]?.length === 4 && x[1][x[2]])) throw 0;
+    store.set('sk-kdo', d); kdoMsg = store.get('sk-kdo') ? `Hlášky do patra „Kdo to řekl?“ jsou uložené v tomhle prohlížeči: ${d.length}. Teď založ hru na televizi.` : 'Prohlížeč si hlášky neuložil. Zkus normální okno, ne anonymní.';
+  } catch { kdoMsg = 'Odkaz s hláškami není celý. Zkopíruj ho znovu.'; }
+  history.replaceState(null, '', location.pathname + location.search);
+}
+const TAJ = QS.filter(q => q.taj), KDO = TAJ.length ? (store.get('sk-kdo') || []).slice(0, TAJ.length) : [];
+KDO.forEach(([q, a, ok, why], i) => Object.assign(TAJ[i], { q, a, ok, why }));
 const FC = QS.find(q => q.foto)?.c, L = 'ABCD', MAX = CHARS.length;
 const CODE = /^[A-Z]{4}$/; // každá hra má vlastní kód, takže se hry nikdy nepomíchají
 const floors = ci => `<div class="floors" aria-label="Patro ${ci + 1} z ${CATS.length}">${CATS.map((_, i) => `<b class="${i === ci ? 'on' : i < ci ? 'done' : ''}">${i + 1}</b>`).join('')}</div>`;
@@ -147,11 +159,12 @@ function host(saved) {
   };
   G.drink = G.drink || UK?.drink || 'pit'; if (G.phase === 'pen' && G.pen) G.pen.r = 1; if (G.phase === 'vyz' && G.vz?.st === 1) G.vz.st = 0;
   // fotkové otázky se skládají z vybraných fotek; prázdná místa se přeskočí
-  const has = i => !QS[i].foto || !!G.fo?.[QS[i].foto - 1];
+  const has = i => QS[i].taj ? !!QS[i].q && !G.noKdo : !QS[i].foto || !!G.fo?.[QS[i].foto - 1];
+  const dalsi = () => QS.some((x, i) => i > G.qi && has(i));
   const Q = () => {
-    const q = QS[G.qi]; if (!QS.some(x => x.c === q.c && x.foto)) return q;
+    const q = QS[G.qi]; if (!QS.some(x => x.c === q.c && (x.foto || x.taj))) return q;
     const run = QS.map((x, i) => i).filter(i => QS[i].c === q.c && has(i)), f = q.foto && G.fo?.[q.foto - 1];
-    return { ...q, no: run.indexOf(G.qi) + 1, of: run.length, ...(f ? { a: f.a, ok: f.ok, last: run[run.length - 1] === G.qi, why: `Na fotce: ${f.a[f.ok]}. Bylo to poznat, nebo to chtělo ještě jeden panák?` } : {}) };
+    return { ...q, no: run.indexOf(G.qi) + 1, of: run.length, ...(q.taj ? { last: run[run.length - 1] === G.qi } : f ? { a: f.a, ok: f.ok, last: run[run.length - 1] === G.qi, why: `Na fotce: ${f.a[f.ok]}. Bylo to poznat, nebo to chtělo ještě jeden panák?` } : {}) };
   };
   const setFotky = () => {
     // špatné možnosti: stejný počet lidí z party, u skupin se vždycky aspoň jeden liší
@@ -166,15 +179,16 @@ function host(saved) {
   };
   // otázky o lok: krátké otázky s výběrem odpovědi, rovnoměrně po hře; kdo to splete nebo zaspí, pije
   const setLoky = () => {
-    const a = QS.map((q, i) => i).filter(i => i > 1 && QS[i].t === 'abcd' && !QS[i].last && !QS[i].foto && !QS[i].snd && (QS[i].q + QS[i].a.join('')).length < 118), n = Math.min(a.length, UK ? 1 : LOK_OTAZEK), d = a.length / n;
+    const a = QS.map((q, i) => i).filter(i => i > 1 && QS[i].t === 'abcd' && !QS[i].last && !QS[i].foto && !QS[i].taj && !QS[i].snd && (QS[i].q + QS[i].a.join('')).length < 118), n = Math.min(a.length, UK ? 1 : LOK_OTAZEK), d = a.length / n;
     G.lok = Array.from({ length: n }, (_, k) => a[Math.floor((k + Math.random()) * d)]);
   };
   const oLok = () => G.drink === 'pit' && !!G.lok?.includes(G.qi);
   const sekund = () => oLok() ? LOK_S : SECS[QS[G.qi].t];
+  const kdoTxt = () => !KDO.length ? 'nenahráno' : G.noKdo ? 'vypnuté' : KDO.length;
   const party = () => (G.phase === 'lobby' || G.phase === 'board') && !!$('#stage');
   const save = () => { G.at = Date.now(); store.set('sk-host', G); };
   const online = p => Date.now() - (seen[p.i] || 0) < 14000;
-  const pub = () => ({ h: me, b: born, g: G.id, v: Date.now(), ph: G.phase, qi: G.qi, lk: oLok() ? 1 : 0, pz: paused ? 1 : 0, left: Math.max(0, end - (paused || Date.now())), got: Object.keys(G.ans), qx: (({ a, ok, no, of, why, foto }) => QS[G.qi].c === FC ? { a, ok, no, of, why, foto } : null)(Q()), res: G.res, gone, dr: G.drink, vz: G.phase === 'vyz' || G.phase === 'board' ? G.vz : null, pen: G.phase === 'pen' ? G.pen : null, ps: G.players.map(({ i, n, c, s }) => ({ i, n, c, s })) });
+  const pub = () => ({ h: me, b: born, g: G.id, v: Date.now(), ph: G.phase, qi: G.qi, lk: oLok() ? 1 : 0, pz: paused ? 1 : 0, left: Math.max(0, end - (paused || Date.now())), got: Object.keys(G.ans), qx: (({ q, a, ok, no, of, why, foto }) => QS[G.qi].taj ? { q, a, ok, no, of, why } : QS[G.qi].c === FC ? { a, ok, no, of, why, foto } : null)(Q()), res: G.res, gone, dr: G.drink, vz: G.phase === 'vyz' || G.phase === 'board' ? G.vz : null, pen: G.phase === 'pen' ? G.pen : null, ps: G.players.map(({ i, n, c, s }) => ({ i, n, c, s })) });
   const cast = () => { if (!off) Net.send('s', pub()); };
 
   const prijmi = m => {
@@ -260,7 +274,7 @@ function host(saved) {
   // výtahová kontrola: kdo pije a za co. Nikdo to neschytá dvakrát za sebou, jen nejhorší tip platí po každé tipovačce.
   function makePen(po) {
     const q = Q(), last = G.last || [], dry = i => !last.includes(i), ps = G.players;
-    if (G.drink === 'off' || ps.length < 2 || G.qi === QS.length - 1) return null;
+    if (G.drink === 'off' || ps.length < 2 || !dalsi()) return null;
     let k, who = [], give = null;
     const tipy = q.t === 'tip' && !po ? ps.filter(p => G.ans[p.i]).sort((a, b) => Math.abs(G.ans[b.i].v - q.ans) - Math.abs(G.ans[a.i].v - q.ans)) : [];
     if (tipy.length > 1) {
@@ -314,7 +328,7 @@ function host(saved) {
   function onward() {
     if (G.phase === 'pen') G.last = G.pen.k === 'vsichni' ? [] : G.pen.who;
     if (Q().last) {
-      if (!QS.some((x, i) => i > G.qi && has(i))) return go('end');
+      if (!dalsi()) return go('end');
       const k = VYZVY.findIndex(v => v[0] === VYZ_PO[Q().c]);
       G.vz = null; if (G.noVyz || !G.players.length || k < 0) return go('board');
       G.vz = { k, st: 0, top: [], dv: VYZVY[k][8] ? dvojice() : null }; return go('vyz');
@@ -390,7 +404,7 @@ function host(saved) {
       const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
       b = `<main><div class="lobby"><div class="qr">${qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true })}<strong>${G.room}</strong><small>Naskenuj telefonem, nebo otevři ${esc((location.host + location.pathname).replace(/index\.html$/, ''))} a zadej kód</small></div>
       ${stageHTML}</div></main>`;
-      extra = `<button class="ghost" id="play">Hrát i tady</button><label class="ck"><input type="checkbox" id="auto" ${G.auto ? 'checked' : ''}> Pokračovat automaticky</label><button class="ghost" id="dr">Tresty: ${MODES[G.drink]}</button>${UK ? `<button class="ghost" id="bo">${jeBot() ? 'Odebrat cvičné hráče' : 'Přidat 5 cvičných hráčů'}</button>` : ''}${UK?.fotky ? '' : `<button class="ghost" id="fo">Fotky party: ${Fotky.length}</button>`}${UK?.p ? '' : `<button class="ghost" id="vy">Výzvy: ${G.noVyz ? 'vypnuté' : 'zapnuté'}</button>`}`;
+      extra = `<button class="ghost" id="play">Hrát i tady</button><label class="ck"><input type="checkbox" id="auto" ${G.auto ? 'checked' : ''}> Pokračovat automaticky</label><button class="ghost" id="dr">Tresty: ${MODES[G.drink]}</button>${UK ? `<button class="ghost" id="bo">${jeBot() ? 'Odebrat cvičné hráče' : 'Přidat 5 cvičných hráčů'}</button>` : ''}${UK?.fotky ? '' : `<button class="ghost" id="fo">Fotky party: ${Fotky.length}</button>`}${UK?.p ? '' : `<button class="ghost" id="vy">Výzvy: ${G.noVyz ? 'vypnuté' : 'zapnuté'}</button>`}${TAJ.length ? `<button class="ghost" id="kd"${KDO.length ? '' : ' disabled'}>Kdo to řekl: ${kdoTxt()}</button>` : ''}`;
     } else if (G.phase === 'cat') b = `<main class="cat"><div class="num">${q.c + 1}</div><h2>${esc(CATS[q.c].name)}</h2><p>${esc(CATS[q.c].sub)}</p></main>`;
     else if (G.phase === 'q' || G.phase === 'rev') {
       const R = G.phase === 'rev' && G.res; let mid = '';
@@ -427,6 +441,7 @@ function host(saved) {
     if ($('#fo')) $('#fo').onclick = () => fotkyPanel(() => { if ($('#fo')) $('#fo').textContent = `Fotky party: ${Fotky.length}`; });
     if ($('#bo')) $('#bo').onclick = prepniBoty;
     if ($('#vy')) $('#vy').onclick = e => { G.noVyz = !G.noVyz; e.target.textContent = `Výzvy: ${G.noVyz ? 'vypnuté' : 'zapnuté'}`; save(); };
+    if ($('#kd')) $('#kd').onclick = e => { G.noKdo = !G.noKdo; e.target.textContent = `Kdo to řekl: ${kdoTxt()}`; save(); };
     if ($('#dr')) $('#dr').onclick = e => { const k = Object.keys(MODES); G.drink = k[(k.indexOf(G.drink) + 1) % 3]; e.target.textContent = `Tresty: ${MODES[G.drink]}`; save(); cast(); };
     if ($('#stage') && G.phase === 'board') { const s = sorted(G.players); stageSync(s, true); setTimeout(() => party() && s[0] && emote(s[0].i, 0), 900); }
     else if ($('#stage')) { stageSync(G.players, true); $('#stage').onclick = e => { const x = e.target.closest('.fig'); if (!x) return; gone.push(x.dataset.i); G.players = G.players.filter(p => p.i !== x.dataset.i); save(); draw(); cast(); }; }
@@ -594,4 +609,4 @@ function player(room) {
 
 addEventListener('hashchange', () => location.reload());
 const hash = (window.name.startsWith('hra-') && parent !== self ? window.name.slice(4) : location.hash.slice(1)).toUpperCase();
-if (CODE.test(hash)) player(hash); else home(hash === 'HRA' ? 'Tenhle odkaz už neplatí. Zadej kód z televize.' : '');
+if (CODE.test(hash)) player(hash); else home(hash === 'HRA' ? 'Tenhle odkaz už neplatí. Zadej kód z televize.' : kdoMsg);

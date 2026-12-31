@@ -25,8 +25,6 @@ const CATS = [
     name: 'Bizarní právní otázky',
     sub: 'Neznalost zákona neomlouvá. Ani dneska.',
     qs: [
-      { q: 'Tvůj roj včel vletí do sousedova obsazeného úlu. Co na to český občanský zákoník?', a: ['Včely jsou sousedovy a ty nedostaneš nic', 'Dělíte se o med napůl', 'Včely si vybere úřad', 'Soused ti je musí vrátit do 42 dnů'], ok: 0,
-        why: '§ 1014: vlastník obsazeného úlu získá roj bez náhrady. Včely odešly za lepším, stává se to i lidem.' },
       { q: 'Které zvíře nesmíš ve Švýcarsku chovat samotné, protože by mu bylo smutno?', a: ['Křečka', 'Želvu', 'Morče', 'Hada'], ok: 2,
         why: 'Morče musí mít parťáka. Lidský single na Silvestra žádnou zákonnou ochranu nemá.' },
       { q: 'Co nesmíš mít v Anglii podle zákona z roku 1872 na starosti, když jsi opilý?', a: ['Tchyni', 'Krávu', 'Kachnu', 'Gril'], ok: 1,
@@ -35,8 +33,6 @@ const CATS = [
         why: 'Článek 171 francouzského občanského zákoníku. Ze závažných důvodů to povoluje sám prezident.' },
       { q: 'Senátor z Nebrasky zažaloval Boha. Proč soud žalobu zamítl?', a: ['Bůh se omluvil', 'Nebylo kam doručit, Bůh nemá známou adresu', 'Promlčelo se to', 'Soudce byl ateista'], ok: 1,
         why: 'Ernie Chambers namítal, že vševědoucí Bůh o žalobě přece ví. Neprošlo mu to.' },
-      { q: 'Vězeň Robert Brock zažaloval sám sebe o 5 milionů dolarů, protože se opil a spáchal zločin. Kdo to měl zaplatit?', a: ['Jeho bývalá', 'Výrobce whisky', 'Stát', 'On sám na splátky'], ok: 2,
-        why: 'Ve vězení si nemohl vydělávat, takže to měl podle něj zacvakat stát. Soud to smetl, ale ta drzost!' },
     ],
   },
   {
@@ -89,8 +85,6 @@ const CATS = [
         why: 'Orangutana, místo mámy. Punch v prosinci umřel, tak na něj připijte.' },
       { q: 'Co letos předváděli norští fanoušci na jezdících schodech?', a: ['Veslovali na neviditelné vikingské lodi', 'Grilovali lososa', 'Lyžovali v plavkách', 'Házeli sekerou na cíl'], ok: 0,
         why: 'Říká se tomu Viking Row a začalo to na mistrovství světa ve fotbale. Zkuste to dneska cestou na záchod.' },
-      { q: 'Co doopravdy zpívají v písničce, kde svět slyšel „Doobie scoot canoe“?', a: ['Du bist so schön heute', 'Du bist gut genug', 'Du, ich muss zum Zug', 'Dobrý skútr, kámo'], ok: 1,
-        why: '„Jsi dost dobrý.“ Němci napsali povzbudivou písničku a svět v ní slyšel kánoi.' },
     ],
   },
   {
@@ -130,10 +124,18 @@ const CATS = [
       { t: 'soud', q: 'Čí historii vyhledávání by nikdo z nás nechtěl vidět?', why: 'Trest: přečte nahlas poslední věc, kterou hledal. Nebo si dá panáka, třeba kofoly.' },
       { t: 'soud', q: 'Kdo by nejspíš vyzvedl ze školky cizí dítě a svoje tam nechal?', why: 'Trest: do deseti vteřin vyjmenuje všechny hráče. Koho zapomene, tomu dluží přípitek.' },
       { t: 'soud', q: 'Kdo z nás byl v roce 2026 na nejvíc dovolených?', why: 'Pracovní morálka nula, opálení sto procent.' },
+      { t: 'tip', q: 'Na kolika randech byl letos Lukáš?', min: 0, max: 50, step: 1, ans: 8, tol: 14, unit: '',
+        why: 'Osm. To je jedno za šest a půl týdne.' },
       { t: 'soud', q: 'Kdo by v Love Islandu vypadl první, ale udělal by největší drama?', why: 'Vila by na ten odchod vzpomínala ještě tři série.' },
       { t: 'soud', q: 'Kdo bude dneska potřebovat pomoct do postele, protože nevyjde schody?', why: 'Výtah v domě nemáme. Ironie večera.' },
       { t: 'soud', q: 'Kdo poruší novoroční předsevzetí ještě před obědem?', why: 'Podle statistik máš ještě pár hodin čas. Podle nás ne.' },
     ],
+  },
+  {
+    name: 'Kdo to řekl?',
+    sub: 'Bonusové patro. Všechno to doopravdy zaznělo a jeden z vás za to může.',
+    // hlášky na webu nejsou: nahrají se odkazem #kdo= do prohlížeče u televize, bez nich se patro přeskočí (nejvýš 10)
+    qs: Array.from({ length: 10 }, (_, i) => ({ taj: i + 1, q: '', a: ['', '', '', ''], ok: 0, why: '' })),
   },
 ];
 // kdo je v partě: z těchhle jmen se skládají možnosti u fotek

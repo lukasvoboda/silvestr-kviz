@@ -126,7 +126,7 @@ const CATS = [
     sub: 'Teď soudíte sebe navzájem. Body má, kdo hlasuje s většinou. Odsouzený dostane odškodné.',
     qs: [
       { t: 'soud', q: 'Kdo z nás bude mít první dítě?', why: 'Trest: hned teď vybere jméno a ostatní ho musí schválit.' },
-      { t: 'soud', q: 'Kdo by na vlastní svatbu přišel pozdě a s kocovinou?', why: 'Trest: hned teď pronese svatební slib člověku po své pravici.' },
+      { t: 'soud', q: 'Kdo by na vlastní svatbu přišel pozdě a s kocovinou?', lok: 1, why: 'Oddávající mezitím stihl dva jiné páry.' },
       { t: 'soud', q: 'Čí historii vyhledávání by nikdo z nás nechtěl vidět?', why: 'Trest: přečte nahlas poslední věc, kterou hledal. Nebo si dá panáka, třeba kofoly.' },
       { t: 'soud', q: 'Kdo by nejspíš vyzvedl ze školky cizí dítě a svoje tam nechal?', why: 'Trest: do deseti vteřin vyjmenuje všechny hráče. Koho zapomene, tomu dluží přípitek.' },
       { t: 'soud', q: 'Kdo z nás byl v roce 2026 na nejvíc dovolených?', why: 'Pracovní morálka nula, opálení sto procent.' },

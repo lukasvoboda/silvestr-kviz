@@ -134,8 +134,18 @@ const CATS = [
   {
     name: 'Kdo to řekl?',
     sub: 'Bonusové patro. Všechno to doopravdy zaznělo a jeden z vás za to může.',
-    // hlášky na webu nejsou: nahrají se odkazem #kdo= do prohlížeče u televize, bez nich se patro přeskočí (nejvýš 10)
-    qs: Array.from({ length: 10 }, (_, i) => ({ taj: i + 1, q: '', a: ['', '', '', ''], ok: 0, why: '' })),
+    qs: [
+      { q: '„On je trošku nepo baby, ale on si to právě uvědomuje. Tak to je dobré… Proto to chce využít.“', a: ['Filio', 'Kuba', 'Tom', 'Martin'], ok: 2,
+        why: 'Hlavně že to využije.' },
+      { q: '„Proč mě matchují jen hnusné holky?“', a: ['Adam', 'Šimon', 'Víťa', 'Míša'], ok: 0,
+        why: 'Algoritmus se k tomu odmítl vyjádřit.' },
+      { q: '„Víš, jak se to říká, důvěřuj, ale prověřuj, a já ti nevěřím, tak tě musím kontrolovat dvakrát tolik.“', a: ['Víťa', 'Lukáš', 'Adam', 'Šimon'], ok: 3,
+        why: 'Takže dneska pozor, kontroluje i skóre.' },
+      { q: '„Noc je klíč.“', a: ['Tom', 'Šimon', 'Filio', 'Kuba'], ok: 1,
+        why: 'Od čeho ten klíč je, se možná dozvíme dneska.' },
+      { q: '„Proč se těm lidem musí dávat dovolená, kdo to zaplatí?“', a: ['Martin', 'Adam', 'Víťa', 'Šimon'], ok: 2,
+        why: 'Zákoník práce právě potichu pláče.' },
+    ],
   },
 ];
 // kdo je v partě: z těchhle jmen se skládají možnosti u fotek

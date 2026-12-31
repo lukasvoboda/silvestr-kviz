@@ -111,8 +111,8 @@ const CATS = [
       { q: 'Kdo je na fotce?', foto: 11, a: ['', '', '', ''], ok: 0, why: '' },
       { q: 'Písnička puštěná pozpátku. Která to je?', snd: 'b', a: ['Nesem vám noviny', 'Skákal pes', 'Rolničky', 'Óda na radost'], ok: 2,
         why: 'Rolničky. Popředu je slyšíš od října, tak jsme zkusili změnu.' },
-      { q: 'Kde udělali soudruzi z IKEA chybu? Z jakého filmu je tahle upravená hláška?', a: ['Pupendo', 'Pelíšky', 'Kolja', 'Obecná škola'], ok: 1,
-        why: 'Pelíšky. V originále to byli soudruzi z NDR a plastové lžičky.' },
+      { q: 'Šimi, ty jsi kouzelník! Z jakého filmu je tahle upravená hláška?', a: ['Pán prstenů', 'Harry Potter', 'Letopisy Narnie', 'Doctor Strange'], ok: 1,
+        why: 'Hagrid to říká Harrymu v Kameni mudrců. Šimi na svůj dopis z Bradavic pořád čeká.' },
       { q: 'Kdo je na fotce?', foto: 5, a: ['', '', '', ''], ok: 0, why: '' },
       { q: 'Kdo je na fotce?', foto: 6, a: ['', '', '', ''], ok: 0, why: '' },
       { q: 'Kdo je na fotce?', foto: 12, a: ['', '', '', ''], ok: 0, why: '' },
@@ -126,7 +126,6 @@ const CATS = [
     sub: 'Teď soudíte sebe navzájem. Body má, kdo hlasuje s většinou. Odsouzený dostane odškodné.',
     qs: [
       { t: 'soud', q: 'Kdo z nás bude mít první dítě?', why: 'Trest: hned teď vybere jméno a ostatní ho musí schválit.' },
-      { t: 'soud', q: 'Kdo by o půlnoci nejspíš napsal svojí ex nebo svému ex?', why: 'Trest: telefon jde na pět minut do úschovy souseda po levici.' },
       { t: 'soud', q: 'Čí historii vyhledávání by nikdo z nás nechtěl vidět?', why: 'Trest: přečte nahlas poslední věc, kterou hledal. Nebo si dá panáka, třeba kofoly.' },
       { t: 'soud', q: 'Kdo by nejspíš vyzvedl ze školky cizí dítě a svoje tam nechal?', why: 'Trest: do deseti vteřin vyjmenuje všechny hráče. Koho zapomene, tomu dluží přípitek.' },
       { t: 'soud', q: 'Kdo by v Love Islandu vypadl první, ale udělal by největší drama?', why: 'Vila by na ten odchod vzpomínala ještě tři série.' },
